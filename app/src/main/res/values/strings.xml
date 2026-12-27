@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiftLog</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_workouts">Workouts</string>
+    <string name="nav_history">History</string>
+    <string name="nav_progress">Progress</string>
+    <string name="nav_body">Body</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Empty states -->
+    <string name="workouts_empty_title">No workouts yet</string>
+    <string name="workouts_empty_body">Your logged workouts will show up here. Starting a workout will be available soon.</string>
+    <string name="history_empty_title">No history yet</string>
+    <string name="history_empty_body">Completed workouts appear here in a calendar and a list.</string>
+    <string name="progress_empty_title">Nothing to chart yet</string>
+    <string name="progress_empty_body">Log a few workouts and your strength progress will be charted here.</string>
+    <string name="body_empty_title">No body weight entries</string>
+    <string name="body_empty_body">Log your body weight to see its trend over time.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_system">System default</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+</resources>

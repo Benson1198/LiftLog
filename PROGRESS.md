@@ -3,8 +3,9 @@
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
-- **Phase:** Pre-development. Plan not yet presented or approved.
-- **Next action:** Inspect the project, present the plan (architecture, packages, database schema, screens, open decisions), and wait for approval.
+- **Phase:** Milestone 1 (setup and theme) done. Plan approved on 2026-12-27.
+- **Next action:** Milestone 2: Room database (entities, DAOs, in-memory DAO tests), repositories, exercise seed data.
+- **Not yet verified:** the app has not been run on the emulator/device, so light/dark contrast on screen is unchecked.
 
 ## Environment (verified)
 - Windows 11, Android Studio with bundled JBR (JDK 25), SDK at `C:\Users\bpxavier\AppData\Local\Android\Sdk`
@@ -21,8 +22,8 @@ Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file 
 ## Milestones
 Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing, then a commit.
 
-- [ ] 0. Plan presented and approved
-- [ ] 1. Project setup and theme (light, dark, system override, dynamic color)
+- [x] 0. Plan presented and approved
+- [x] 1. Project setup and theme (light, dark, system override, dynamic color)
 - [ ] 2. Database and repositories (Room, Hilt)
 - [ ] 3. Exercise library
 - [ ] 4. Workout logging
@@ -36,11 +37,21 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - [ ] 12. Settings
 - [ ] 13. Final: debug APK built, path reported, README.md updated
 
+## Versions in use (checked 2026-12-27)
+- Gradle 9.9.4 (wrapper), AGP 9.5.3 (built-in Kotlin, no `kotlin-android` plugin), Kotlin 2.4.21, KSP 2.3.16
+- Hilt 2.61, Compose BOM 2026.12.00, Navigation 2.10.2, DataStore 1.3.0, Lifecycle 2.11.1
+- compileSdk 37.1 (required by Compose 1.13; AGP auto-downloaded the platform), targetSdk 37, minSdk 26
+- Kotlin 2.5.0 does NOT work yet: Hilt 2.61 fails on Kotlin 2.5 metadata. Stay on 2.4.x until Hilt supports it.
+- Build from terminal: `$env:JAVA_HOME="C:\jdk21.0.11_10"; .\gradlew.bat assembleDebug test`. `local.properties` (gitignored) holds `sdk.dir`.
+
 ## Decisions
-- (none yet; record approved plan decisions here)
+- Plan approved as presented (package `com.liftlog.app`, single `:app` module, weights stored in kg, warm-ups excluded from PRs and charts, Epley 1RM, +/- step 2.5 kg / 5 lb).
+- Decorative icons (empty states, nav icons next to text labels) use `contentDescription = null`; the adjacent text is the accessible name.
+- `allowBackup=false` so no cloud auto-backup; backup is the user-driven SAF export only.
 
 ## Open questions
 - (none yet)
 
 ## Log
 - 2026-12-27: Environment checked, git repo created, `CLAUDE.md` and `.gitignore` committed and pushed.
+- 2026-12-27: M1 done. Gradle project, version catalog, Hilt, DataStore theme setting (System/Light/Dark), M3 light/dark + dynamic color, bottom-nav shell with empty states, Settings theme picker. `assembleDebug` and `test` pass (3 tests). Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.

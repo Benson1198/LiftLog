@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dumbbell, kept inside the 66dp adaptive-icon safe zone. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,51h36v6h-36z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,40h6v28h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,45h6v18h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,40h6v28h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,45h6v18h-6z" />
+</vector>
