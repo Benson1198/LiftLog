@@ -5,7 +5,9 @@ Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file 
 ## Current status
 - **Phase:** Milestone 1 (setup and theme) done. Plan approved on 2026-12-27.
 - **Next action:** Milestone 2: Room database (entities, DAOs, in-memory DAO tests), repositories, exercise seed data.
-- **Not yet verified:** the app has not been run on the emulator/device, so light/dark contrast on screen is unchecked.
+- **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
+- **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
+- **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
 
 ## Environment (verified)
 - Windows 11, Android Studio with bundled JBR (JDK 25), SDK at `C:\Users\bpxavier\AppData\Local\Android\Sdk`
