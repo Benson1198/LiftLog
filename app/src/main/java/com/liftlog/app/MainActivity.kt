@@ -22,11 +22,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
-            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
 
-            // Wait for the stored preference so the first frame uses the right theme.
-            themeMode?.let { mode ->
-                val darkTheme = mode.isDark()
+            // Wait for the stored preferences so the first frame uses the right theme.
+            appearance?.let { settings ->
+                val darkTheme = settings.themeMode.isDark()
 
                 // Keep system bar icon colors in step with the in-app theme, which may
                 // differ from the device theme when the user overrides it.
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
 
-                LiftLogTheme(darkTheme = darkTheme) {
+                LiftLogTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
                     LiftLogApp()
                 }
             }

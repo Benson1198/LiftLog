@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,28 +26,71 @@ import com.liftlog.app.R
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.theme.Spacing
+import com.liftlog.app.ui.theme.supportsDynamicColor
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    SettingsContent(uiState = uiState, onThemeModeSelected = viewModel::onThemeModeSelected)
+    SettingsContent(
+        uiState = uiState,
+        onThemeModeSelected = viewModel::onThemeModeSelected,
+        onDynamicColorChanged = viewModel::onDynamicColorChanged,
+    )
 }
 
 @Composable
 private fun SettingsContent(
     uiState: SettingsUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit,
 ) {
     Scaffold(topBar = { LiftLogTopBar(stringResource(R.string.nav_settings)) }) { padding ->
         Column(modifier = Modifier.padding(padding)) {
             when (uiState) {
                 SettingsUiState.Loading -> Unit
-                is SettingsUiState.Content -> ThemeSection(
-                    selected = uiState.themeMode,
-                    onSelected = onThemeModeSelected,
-                )
+                is SettingsUiState.Content -> {
+                    ThemeSection(
+                        selected = uiState.appearance.themeMode,
+                        onSelected = onThemeModeSelected,
+                    )
+                    if (supportsDynamicColor()) {
+                        DynamicColorRow(
+                            checked = uiState.appearance.dynamicColor,
+                            onCheckedChange = onDynamicColorChanged,
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DynamicColorRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.MinTouchTarget)
+            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+            .padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.settings_dynamic_color_title),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.settings_dynamic_color_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // The row is the toggle target; the switch only reflects state.
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -1,11 +1,10 @@
-# LiftLog - Progress
+﻿# LiftLog - Progress
 
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
 - **Phase:** Milestones 1 and 2 done. Plan approved on 2026-12-27.
 - **Next action:** Milestone 3: exercise library UI (list grouped by muscle group, search, filters, add/edit/delete custom exercise).
-- **Open decision:** dynamic color (Android 12+) overrides the new neutral charcoal look from the reference image. Waiting for the user to choose (see Decisions).
 - **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
 - **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
 - **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
@@ -52,9 +51,9 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - Decorative icons (empty states, nav icons next to text labels) use `contentDescription = null`; the adjacent text is the accessible name.
 - `allowBackup=false` so no cloud auto-backup; backup is the user-driven SAF export only.
 - **Design reference (user image, 2026-12-28):** dark charcoal screen, outlined rounded cards, large rounded number fields for KG/REPS, green circular check for a completed set, amber accent for warm-up sets and the "NEW PR" chip, blue circular countdown ring for the rest timer, small uppercase gray labels ("ACTIVE WORKOUT", "SET", "KG", "REPS", "REST"), outlined "Add set" and "Skip" buttons. Fallback palette and `MaterialTheme.extendedColors` (success, warmup, personalRecord) implement this. Use these, never hardcoded colors.
-- **Dynamic color:** per the original spec it is used on Android 12+, which replaces the charcoal/blue/amber look with wallpaper colors (`extendedColors` stay fixed). Needs the user's decision: keep as is, make it opt-in in Settings, or drop it.
+- **Dynamic color (decided 2026-12-28):** opt-in, OFF by default, switch in Settings (shown only on Android 12+). Off = the LiftLog palette from the reference image. `extendedColors` are fixed either way.
 - Database: schema v1 (see `app/schemas/`). Weights in kg, dates as epoch days, `Workout.name` added for titles like "Push day", sets are "done" when `completedAt` is set. Preloaded exercises (~100) are inserted in a Room `onCreate` callback and cannot be edited or deleted; custom ones can.
-- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (27 tests). JVM tests: `.\gradlew.bat test` (7 tests).
+- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (30 tests incl. DataStore settings). JVM tests: `.\gradlew.bat test` (7 tests; the DataStore test is on-device because DataStore file replace fails on a Windows JVM).
 
 ## Open questions
 - (none yet)
@@ -63,3 +62,5 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - 2026-12-27: Environment checked, git repo created, `CLAUDE.md` and `.gitignore` committed and pushed.
 - 2026-12-27: M1 done. Gradle project, version catalog, Hilt, DataStore theme setting (System/Light/Dark), M3 light/dark + dynamic color, bottom-nav shell with empty states, Settings theme picker. `assembleDebug` and `test` pass (3 tests). Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
 - 2026-12-28: M2 done. Room schema v1 (exercise, workout, workout_exercise, workout_set, routine, routine_exercise, body_weight, personal_record), DAOs, seed of ~100 exercises, domain models, repositories (exercise, workout, routine, body weight, settings) wired with Hilt, theme restyled to the reference image. `assembleDebug` and `test` pass (7), `connectedDebugAndroidTest` passes (27) on the API 37 emulator.
+- 2026-12-28: Dynamic color is now an opt-in setting (off by default) stored in DataStore; Settings switch added; verified on emulator in light and dark. Tests: 7 JVM, 30 on device, all passing.
+

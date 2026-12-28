@@ -1,0 +1,74 @@
+package com.liftlog.app.data.prefs
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liftlog.app.domain.model.ThemeMode
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Runs on a device: DataStore's atomic file replace is unreliable on a Windows JVM. */
+@RunWith(AndroidJUnit4::class)
+class DataStoreSettingsRepositoryTest {
+
+    private lateinit var scope: CoroutineScope
+    private lateinit var file: File
+    private lateinit var repository: DataStoreSettingsRepository
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        file = File(context.cacheDir, "test-${UUID.randomUUID()}.preferences_pb")
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        repository = DataStoreSettingsRepository(
+            PreferenceDataStoreFactory.create(scope = scope) { file },
+        )
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        file.delete()
+    }
+
+    @Test
+    fun defaultsAreSystemThemeAndDynamicColorOff() = runTest {
+        assertEquals(ThemeMode.SYSTEM, repository.themeMode.first())
+        assertFalse(repository.dynamicColor.first())
+    }
+
+    @Test
+    fun themeModeIsSavedAndReadBack() = runTest {
+        repository.setThemeMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, repository.themeMode.first())
+
+        repository.setThemeMode(ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, repository.themeMode.first())
+    }
+
+    @Test
+    fun dynamicColorIsSavedIndependentlyOfTheme() = runTest {
+        repository.setThemeMode(ThemeMode.DARK)
+        repository.setDynamicColor(true)
+
+        assertTrue(repository.dynamicColor.first())
+        assertEquals(ThemeMode.DARK, repository.themeMode.first())
+
+        repository.setDynamicColor(false)
+        assertFalse(repository.dynamicColor.first())
+    }
+}

@@ -1,9 +1,9 @@
 package com.liftlog.app.ui.settings
 
-import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.AppearanceSettings
 
 sealed interface SettingsUiState {
     data object Loading : SettingsUiState
 
-    data class Content(val themeMode: ThemeMode) : SettingsUiState
+    data class Content(val appearance: AppearanceSettings) : SettingsUiState
 }

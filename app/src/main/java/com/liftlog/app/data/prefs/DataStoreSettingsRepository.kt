@@ -2,6 +2,7 @@ package com.liftlog.app.data.prefs
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -20,18 +21,29 @@ class DataStoreSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsRepository {
 
-    override val themeMode: Flow<ThemeMode> = dataStore.data
-        .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
-        }
+    private val preferences: Flow<Preferences> = dataStore.data.catch { error ->
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }
+
+    override val themeMode: Flow<ThemeMode> = preferences
         .map { prefs -> ThemeMode.fromName(prefs[KEY_THEME_MODE]) }
+        .distinctUntilChanged()
+
+    override val dynamicColor: Flow<Boolean> = preferences
+        .map { prefs -> prefs[KEY_DYNAMIC_COLOR] ?: DEFAULT_DYNAMIC_COLOR }
         .distinctUntilChanged()
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs -> prefs[KEY_THEME_MODE] = mode.name }
     }
 
-    private companion object {
-        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+    override suspend fun setDynamicColor(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_DYNAMIC_COLOR] = enabled }
+    }
+
+    companion object {
+        const val DEFAULT_DYNAMIC_COLOR = false
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     }
 }
