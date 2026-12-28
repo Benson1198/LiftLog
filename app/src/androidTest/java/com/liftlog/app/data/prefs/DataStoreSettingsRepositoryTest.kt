@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.WeightUnit
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,17 @@ class DataStoreSettingsRepositoryTest {
     fun defaultsAreSystemThemeAndDynamicColorOff() = runTest {
         assertEquals(ThemeMode.SYSTEM, repository.themeMode.first())
         assertFalse(repository.dynamicColor.first())
+    }
+
+    @Test
+    fun weightUnitDefaultsToKilogramsAndIsSavedAndReadBack() = runTest {
+        assertEquals(WeightUnit.KG, repository.weightUnit.first())
+
+        repository.setWeightUnit(WeightUnit.LB)
+        assertEquals(WeightUnit.LB, repository.weightUnit.first())
+
+        repository.setWeightUnit(WeightUnit.KG)
+        assertEquals(WeightUnit.KG, repository.weightUnit.first())
     }
 
     @Test

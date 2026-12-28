@@ -121,6 +121,16 @@ abstract class WorkoutDao {
         note: String?,
     )
 
+    /** Updates only weight and reps, so typing never overwrites a concurrent warm-up or note change. */
+    @Query("UPDATE workout_set SET weightKg = :weightKg, reps = :reps WHERE id = :id")
+    abstract suspend fun updateWeightAndReps(id: Long, weightKg: Double, reps: Int)
+
+    @Query("UPDATE workout_set SET isWarmup = :isWarmup WHERE id = :id")
+    abstract suspend fun updateWarmup(id: Long, isWarmup: Boolean)
+
+    @Query("UPDATE workout_set SET note = :note WHERE id = :id")
+    abstract suspend fun updateNote(id: Long, note: String?)
+
     @Query("UPDATE workout_set SET completedAt = :completedAt WHERE id = :id")
     abstract suspend fun setCompletedAt(id: Long, completedAt: Long?)
 

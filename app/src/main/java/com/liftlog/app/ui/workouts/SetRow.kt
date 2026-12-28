@@ -1,0 +1,335 @@
+package com.liftlog.app.ui.workouts
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.liftlog.app.R
+import com.liftlog.app.domain.calc.NumberText
+import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.WeightUnit
+import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.ui.theme.Spacing
+import com.liftlog.app.ui.theme.extendedColors
+import com.liftlog.app.ui.units.shortLabelRes
+import kotlinx.coroutines.flow.drop
+
+/** Everything a set row can ask the ViewModel to do. */
+class SetActions(
+    val onValuesChange: (setId: Long, weightText: String, repsText: String) -> Unit,
+    val onToggleWarmup: (WorkoutSet) -> Unit,
+    val onToggleCompleted: (WorkoutSet) -> Unit,
+    val onDuplicate: (setId: Long) -> Unit,
+    val onEditNote: (WorkoutSet) -> Unit,
+    val onDelete: (setId: Long) -> Unit,
+)
+
+/** Width of the set-number cell, the done button and the more button. Also the 48dp touch target. */
+private val CellSize: Dp = Spacing.MinTouchTarget
+private val ColumnGap: Dp = 4.dp
+private val FieldHeight: Dp = 56.dp
+
+/** Column captions above the set rows: SET, KG/LB, REPS. Lines up with [SetRow]. */
+@Composable
+fun SetHeaderRow(unit: WeightUnit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeaderLabel(text = stringResource(R.string.set_header_set), modifier = Modifier.width(CellSize))
+        HeaderLabel(text = stringResource(unit.shortLabelRes()), modifier = Modifier.weight(1f))
+        HeaderLabel(text = stringResource(R.string.set_header_reps), modifier = Modifier.weight(1f))
+        // Space for the done and more buttons.
+        Box(modifier = Modifier.width(CellSize * 2 + ColumnGap))
+    }
+}
+
+@Composable
+private fun HeaderLabel(text: String, modifier: Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
+}
+
+/**
+ * One set: number or warm-up marker, weight, reps, done toggle and a menu.
+ * [number] is the working-set number (warm-ups show "W" instead).
+ * Typed text lives in this row's own field state and is saved on every change.
+ */
+@Composable
+fun SetRow(
+    set: WorkoutSet,
+    number: Int,
+    unit: WeightUnit,
+    actions: SetActions,
+) {
+    val weightState = rememberTextFieldState(
+        NumberText.weightFieldText(UnitConverter.fromKg(set.weightKg, unit)),
+    )
+    val repsState = rememberTextFieldState(NumberText.repsFieldText(set.reps))
+
+    val onValuesChange by rememberUpdatedState(actions.onValuesChange)
+    LaunchedEffect(set.id) {
+        snapshotFlow { weightState.text.toString() to repsState.text.toString() }
+            .drop(1) // The initial text is what is already stored.
+            .collect { (weight, reps) -> onValuesChange(set.id, weight, reps) }
+    }
+
+    val extended = MaterialTheme.extendedColors
+    val fieldContainer = if (set.isWarmup) extended.warmupContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fieldContent = if (set.isWarmup) extended.warmup else MaterialTheme.colorScheme.onSurface
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SetLabel(
+                isWarmup = set.isWarmup,
+                number = number,
+                onClick = { actions.onToggleWarmup(set) },
+            )
+            NumberField(
+                state = weightState,
+                keyboardType = KeyboardType.Decimal,
+                containerColor = fieldContainer,
+                contentColor = fieldContent,
+                description = stringResource(R.string.set_weight_cd, stringResource(unit.shortLabelRes()), number),
+                modifier = Modifier.weight(1f),
+            )
+            NumberField(
+                state = repsState,
+                keyboardType = KeyboardType.Number,
+                containerColor = fieldContainer,
+                contentColor = fieldContent,
+                description = stringResource(R.string.set_reps_cd, number),
+                modifier = Modifier.weight(1f),
+            )
+            DoneButton(
+                completed = set.isCompleted,
+                number = number,
+                onToggle = { actions.onToggleCompleted(set) },
+            )
+            SetMenu(
+                number = number,
+                onDuplicate = { actions.onDuplicate(set.id) },
+                onEditNote = { actions.onEditNote(set) },
+                onDelete = { actions.onDelete(set.id) },
+            )
+        }
+        set.note?.let { note ->
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = CellSize + ColumnGap, top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetLabel(
+    isWarmup: Boolean,
+    number: Int,
+    onClick: () -> Unit,
+) {
+    val description = if (isWarmup) {
+        stringResource(R.string.set_label_warmup_cd)
+    } else {
+        stringResource(R.string.set_label_working_cd, number)
+    }
+    Box(
+        modifier = Modifier
+            .size(CellSize)
+            .clip(CircleShape)
+            .clickable(onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (isWarmup) stringResource(R.string.set_warmup_short) else number.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (isWarmup) MaterialTheme.extendedColors.warmup else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun NumberField(
+    state: TextFieldState,
+    keyboardType: KeyboardType,
+    containerColor: Color,
+    contentColor: Color,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val textStyle = MaterialTheme.typography.titleLarge.copy(
+        color = contentColor,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    )
+    BasicTextField(
+        state = state,
+        modifier = modifier
+            .height(FieldHeight)
+            .semantics { contentDescription = description },
+        textStyle = textStyle,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        cursorBrush = SolidColor(contentColor),
+        decorator = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(containerColor, MaterialTheme.shapes.small),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.text.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.set_weight_placeholder),
+                        style = textStyle,
+                        color = contentColor.copy(alpha = PLACEHOLDER_ALPHA),
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
+}
+
+@Composable
+private fun DoneButton(
+    completed: Boolean,
+    number: Int,
+    onToggle: () -> Unit,
+) {
+    val success = MaterialTheme.extendedColors.success
+    val description = if (completed) {
+        stringResource(R.string.set_mark_not_done_cd, number)
+    } else {
+        stringResource(R.string.set_mark_done_cd, number)
+    }
+    Box(
+        modifier = Modifier
+            .size(CellSize)
+            .clip(CircleShape)
+            .background(if (completed) success else Color.Transparent)
+            .border(
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (completed) success else MaterialTheme.colorScheme.outline,
+                ),
+                shape = CircleShape,
+            )
+            .toggleable(value = completed, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Check,
+            // The button carries the description above.
+            contentDescription = null,
+            tint = if (completed) MaterialTheme.extendedColors.onSuccess else MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
+@Composable
+private fun SetMenu(
+    number: Int,
+    onDuplicate: () -> Unit,
+    onEditNote: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(CellSize)) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.set_more_cd, number),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.set_duplicate)) },
+                onClick = {
+                    expanded = false
+                    onDuplicate()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.set_note_action)) },
+                onClick = {
+                    expanded = false
+                    onEditNote()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.set_delete), color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+private const val PLACEHOLDER_ALPHA = 0.4f

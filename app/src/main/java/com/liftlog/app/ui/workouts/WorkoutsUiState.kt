@@ -1,0 +1,15 @@
+package com.liftlog.app.ui.workouts
+
+import com.liftlog.app.domain.model.Workout
+
+sealed interface WorkoutsUiState {
+    data object Loading : WorkoutsUiState
+
+    /** No workout in progress: the tab invites the user to start one. */
+    data object Idle : WorkoutsUiState
+
+    data class Active(val workout: Workout) : WorkoutsUiState {
+        val exerciseCount: Int get() = workout.exercises.size
+        val setCount: Int get() = workout.exercises.sumOf { it.sets.size }
+    }
+}

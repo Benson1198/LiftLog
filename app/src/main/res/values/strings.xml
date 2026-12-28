@@ -11,7 +11,7 @@
 
     <!-- Empty states -->
     <string name="workouts_empty_title">No workouts yet</string>
-    <string name="workouts_empty_body">Your logged workouts will show up here. Starting a workout will be available soon.</string>
+    <string name="workouts_empty_body">Tap Start workout to log your first session.</string>
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_body">Completed workouts appear here in a calendar and a list.</string>
     <string name="progress_empty_title">Nothing to chart yet</string>
@@ -19,7 +19,65 @@
     <string name="body_empty_title">No body weight entries</string>
     <string name="body_empty_body">Log your body weight to see its trend over time.</string>
 
+    <!-- Workouts tab -->
+    <string name="workouts_start">Start workout</string>
+    <string name="workouts_resume">Resume workout</string>
+    <plurals name="workouts_active_summary_exercises">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
+    <plurals name="workouts_active_summary_sets">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+
+    <!-- Active workout -->
+    <string name="workout_label_active">Active workout</string>
+    <string name="workout_label_finished">Workout</string>
+    <string name="workout_default_name">Workout</string>
+    <string name="workout_not_found">Workout not found</string>
+    <string name="workout_not_found_body">It may have been deleted.</string>
+    <string name="workout_finish">Finish</string>
+    <string name="workout_more">More workout options</string>
+    <string name="workout_rename">Rename workout</string>
+    <string name="workout_rename_title">Workout name</string>
+    <string name="workout_name_hint">Name (optional)</string>
+    <string name="workout_change_date">Change date</string>
+    <string name="workout_date_today">Today</string>
+    <string name="workout_discard">Discard workout</string>
+    <string name="workout_discard_title">Discard workout?</string>
+    <string name="workout_discard_message">This workout and everything you logged in it will be permanently deleted.</string>
+    <string name="workout_empty_title">Add your first exercise</string>
+    <string name="workout_empty_body">Pick an exercise, then log your sets.</string>
+    <string name="workout_add_exercise">Add exercise</string>
+    <string name="workout_elapsed_cd">Workout time %1$s</string>
+    <string name="exercises_pick_title">Choose exercise</string>
+
+    <!-- Exercise card and sets -->
+    <string name="exercise_more">More options for %1$s</string>
+    <string name="exercise_remove">Remove exercise</string>
+    <string name="exercise_remove_title">Remove exercise?</string>
+    <string name="exercise_remove_message">\"%1$s\" and the sets you logged for it in this workout will be removed.</string>
+    <string name="set_header_set">Set</string>
+    <string name="set_header_reps">Reps</string>
+    <string name="set_warmup_short">W</string>
+    <string name="set_label_warmup_cd">Warm-up set. Tap to make it a working set</string>
+    <string name="set_label_working_cd">Set %1$d. Tap to mark it as a warm-up</string>
+    <string name="set_weight_cd">Weight in %1$s, set %2$d</string>
+    <string name="set_reps_cd">Reps, set %1$d</string>
+    <string name="set_weight_placeholder">0</string>
+    <string name="set_mark_done_cd">Mark set %1$d as done</string>
+    <string name="set_mark_not_done_cd">Mark set %1$d as not done</string>
+    <string name="set_more_cd">More options for set %1$d</string>
+    <string name="set_duplicate">Duplicate set</string>
+    <string name="set_note_action">Add or edit note</string>
+    <string name="set_delete">Delete set</string>
+    <string name="set_note_title">Set note</string>
+    <string name="set_note_hint">Note</string>
+    <string name="set_add">Add set</string>
+
     <!-- Common actions -->
+    <string name="action_ok">OK</string>
     <string name="action_back">Back</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
@@ -35,7 +93,8 @@
     <string name="exercises_empty_body">Try a different search, or clear the filters.</string>
     <string name="exercises_clear_filters">Clear filters</string>
     <string name="exercise_custom_badge">Custom</string>
-    <string name="exercise_edit_hint">Tap to edit</string>
+    <string name="exercise_edit_hint">Edit exercise</string>
+    <string name="exercise_pick_hint">Add to workout</string>
     <string name="exercise_editor_title_new">New exercise</string>
     <string name="exercise_editor_title_edit">Edit exercise</string>
     <string name="exercise_field_name">Name</string>
@@ -77,6 +136,12 @@
     <string name="settings_theme_system">System default</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_section_units">Units</string>
+    <string name="settings_weight_unit_title">Weight unit</string>
+    <string name="settings_unit_kg">Kilograms (kg)</string>
+    <string name="settings_unit_lb">Pounds (lb)</string>
+    <string name="unit_kg_short">kg</string>
+    <string name="unit_lb_short">lb</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_summary">Use colors from your wallpaper instead of the LiftLog palette</string>
 </resources>

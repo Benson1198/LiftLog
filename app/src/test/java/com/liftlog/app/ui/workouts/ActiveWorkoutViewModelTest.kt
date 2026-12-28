@@ -1,0 +1,412 @@
+package com.liftlog.app.ui.workouts
+
+import androidx.lifecycle.SavedStateHandle
+import com.liftlog.app.data.repository.Clock
+import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.Equipment
+import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.WeightUnit
+import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutExercise
+import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.domain.repository.SettingsRepository
+import com.liftlog.app.domain.repository.WorkoutRepository
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+private const val WORKOUT_ID = 1L
+
+private class FakeClock(var now: Long = 10_000L) : Clock {
+    override fun nowMillis(): Long = now
+}
+
+private class FakeSettings(initialUnit: WeightUnit = WeightUnit.KG) : SettingsRepository {
+    val unit = MutableStateFlow(initialUnit)
+    override val themeMode: Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
+    override val dynamicColor: Flow<Boolean> = MutableStateFlow(false)
+    override val weightUnit: Flow<WeightUnit> = unit
+    override suspend fun setThemeMode(mode: ThemeMode) = Unit
+    override suspend fun setDynamicColor(enabled: Boolean) = Unit
+    override suspend fun setWeightUnit(unit: WeightUnit) { this.unit.value = unit }
+}
+
+/** One in-memory workout; just enough behavior for the ViewModel tests. */
+private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
+    val workout = MutableStateFlow(initial)
+    var finished = false
+    var deleted = false
+    private var nextId = 100L
+
+    override fun observeWorkout(id: Long): Flow<Workout?> = workout
+    override fun observeActiveWorkout(): Flow<Workout?> = workout
+    override fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>> = emptyFlow()
+    override fun observeWorkoutDates(): Flow<List<LocalDate>> = emptyFlow()
+    override suspend fun startWorkout(date: LocalDate, name: String?): Long = WORKOUT_ID
+    override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long = WORKOUT_ID
+    override suspend fun reopenWorkout(id: Long) = Unit
+    override suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?) = Unit
+
+    override suspend fun finishWorkout(id: Long) {
+        finished = true
+    }
+
+    override suspend fun deleteWorkout(id: Long) {
+        deleted = true
+        workout.value = null
+    }
+
+    override suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate) {
+        workout.value = workout.value?.copy(name = name?.trim()?.takeIf { it.isNotEmpty() }, note = note, date = date)
+    }
+
+    override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long {
+        val id = nextId++
+        val entry = WorkoutExercise(
+            id = id,
+            exercise = Exercise(exerciseId, "Exercise $exerciseId", MuscleGroup.CHEST, Equipment.BARBELL),
+            position = workout.value!!.exercises.size,
+            sets = emptyList(),
+        )
+        workout.value = workout.value!!.let { it.copy(exercises = it.exercises + entry) }
+        return id
+    }
+
+    override suspend fun removeExercise(workoutExerciseId: Long) {
+        workout.value = workout.value!!.let { w -> w.copy(exercises = w.exercises.filter { it.id != workoutExerciseId }) }
+    }
+
+    override suspend fun addSet(workoutExerciseId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?): Long {
+        val id = nextId++
+        mapExercise(workoutExerciseId) { entry ->
+            entry.copy(sets = entry.sets + WorkoutSet(id, entry.sets.size, weightKg, reps, isWarmup, note))
+        }
+        return id
+    }
+
+    override suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int) =
+        mapSet(setId) { it.copy(weightKg = weightKg, reps = reps) }
+
+    override suspend fun setSetWarmup(setId: Long, isWarmup: Boolean) = mapSet(setId) { it.copy(isWarmup = isWarmup) }
+
+    override suspend fun setSetNote(setId: Long, note: String?) =
+        mapSet(setId) { it.copy(note = note?.trim()?.takeIf { text -> text.isNotEmpty() }) }
+
+    override suspend fun setSetCompleted(setId: Long, completed: Boolean) =
+        mapSet(setId) { it.copy(completedAt = if (completed) 5_000L else null) }
+
+    override suspend fun duplicateSet(setId: Long): Long? {
+        val source = workout.value!!.exercises.flatMap { e -> e.sets.map { e.id to it } }.firstOrNull { it.second.id == setId }
+            ?: return null
+        return addSet(source.first, source.second.weightKg, source.second.reps, source.second.isWarmup, null)
+    }
+
+    override suspend fun deleteSet(setId: Long) {
+        workout.value = workout.value!!.let { w ->
+            w.copy(exercises = w.exercises.map { e -> e.copy(sets = e.sets.filter { it.id != setId }) })
+        }
+    }
+
+    private fun mapExercise(id: Long, transform: (WorkoutExercise) -> WorkoutExercise) {
+        workout.value = workout.value!!.let { w -> w.copy(exercises = w.exercises.map { if (it.id == id) transform(it) else it }) }
+    }
+
+    private fun mapSet(setId: Long, transform: (WorkoutSet) -> WorkoutSet) {
+        workout.value = workout.value!!.let { w ->
+            w.copy(exercises = w.exercises.map { e -> e.copy(sets = e.sets.map { if (it.id == setId) transform(it) else it }) })
+        }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ActiveWorkoutViewModelTest {
+
+    private val benchEntryId = 10L
+    private val emptyWorkout = Workout(
+        id = WORKOUT_ID,
+        date = LocalDate.of(2026, 12, 28),
+        name = "Push day",
+        startedAt = 4_000L,
+        endedAt = null,
+        note = null,
+        routineId = null,
+        exercises = listOf(
+            WorkoutExercise(
+                id = benchEntryId,
+                exercise = Exercise(1, "Bench", MuscleGroup.CHEST, Equipment.BARBELL),
+                position = 0,
+                sets = emptyList(),
+            ),
+        ),
+    )
+
+    private lateinit var repository: FakeWorkoutRepository
+    private lateinit var settings: FakeSettings
+    private lateinit var clock: FakeClock
+    private lateinit var savedState: SavedStateHandle
+    private lateinit var viewModel: ActiveWorkoutViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        repository = FakeWorkoutRepository(emptyWorkout)
+        settings = FakeSettings()
+        clock = FakeClock()
+        savedState = SavedStateHandle(mapOf(ActiveWorkoutViewModel.ARG_WORKOUT_ID to WORKOUT_ID))
+        viewModel = ActiveWorkoutViewModel(savedState, repository, settings, clock)
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.collectAll() {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(dispatcher) { viewModel.uiState.collect() }
+        backgroundScope.launch(dispatcher) { viewModel.elapsedMillis.collect() }
+    }
+
+    private fun sets(): List<WorkoutSet> = repository.workout.value!!.exercises.single().sets
+
+    @Test
+    fun `shows the workout with the chosen unit`() = runTest {
+        collectAll()
+        settings.unit.value = WeightUnit.LB
+
+        val state = viewModel.uiState.value as ActiveWorkoutUiState.Content
+        assertEquals("Push day", state.workout.name)
+        assertEquals(WeightUnit.LB, state.unit)
+    }
+
+    @Test
+    fun `a missing workout shows not found`() = runTest {
+        repository.workout.value = null
+        collectAll()
+
+        assertEquals(ActiveWorkoutUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `add set on an empty exercise starts at zero`() = runTest {
+        collectAll()
+
+        viewModel.onAddSet(benchEntryId)
+
+        assertEquals(1, sets().size)
+        assertEquals(0.0, sets().single().weightKg, 0.0)
+        assertEquals(0, sets().single().reps)
+        assertFalse(sets().single().isWarmup)
+    }
+
+    @Test
+    fun `add set copies weight and reps from the last set but is always a working set`() = runTest {
+        collectAll()
+        repository.addSet(benchEntryId, 40.0, 10, isWarmup = true)
+        repository.addSet(benchEntryId, 80.0, 8)
+        repository.addSet(benchEntryId, 82.5, 6, isWarmup = true)
+
+        viewModel.onAddSet(benchEntryId)
+
+        val added = sets().last()
+        assertEquals(82.5, added.weightKg, 0.0)
+        assertEquals(6, added.reps)
+        assertFalse("A new set is a working set even after a warm-up", added.isWarmup)
+        assertNull(added.completedAt)
+    }
+
+    @Test
+    fun `duplicate set copies weight reps and warm-up flag`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 40.0, 10, isWarmup = true)
+
+        viewModel.onDuplicateSet(id)
+
+        assertEquals(2, sets().size)
+        assertEquals(40.0, sets()[1].weightKg, 0.0)
+        assertTrue(sets()[1].isWarmup)
+    }
+
+    @Test
+    fun `typed kilograms are stored as typed`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 0.0, 0)
+
+        viewModel.onSetValuesChange(id, "82,5", "8")
+
+        assertEquals(82.5, sets().single().weightKg, 1e-9)
+        assertEquals(8, sets().single().reps)
+    }
+
+    @Test
+    fun `typed pounds are converted to kilograms for storage`() = runTest {
+        collectAll()
+        settings.unit.value = WeightUnit.LB
+        val id = repository.addSet(benchEntryId, 0.0, 0)
+
+        viewModel.onSetValuesChange(id, "135", "5")
+
+        assertEquals(UnitConverter.lbToKg(135.0), sets().single().weightKg, 1e-9)
+    }
+
+    @Test
+    fun `invalid text never overwrites stored values`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onSetValuesChange(id, "abc", "8")
+        viewModel.onSetValuesChange(id, "80", "-3")
+        viewModel.onSetValuesChange(id, "80", "x")
+
+        assertEquals(80.0, sets().single().weightKg, 0.0)
+        assertEquals(8, sets().single().reps)
+    }
+
+    @Test
+    fun `clearing a field stores zero`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onSetValuesChange(id, "", "")
+
+        assertEquals(0.0, sets().single().weightKg, 0.0)
+        assertEquals(0, sets().single().reps)
+    }
+
+    @Test
+    fun `warm-up and completed toggle back and forth`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onToggleWarmup(sets().single())
+        assertTrue(sets().single().isWarmup)
+        viewModel.onToggleWarmup(sets().single())
+        assertFalse(sets().single().isWarmup)
+
+        viewModel.onToggleCompleted(sets().single())
+        assertNotNull(sets().single().completedAt)
+        viewModel.onToggleCompleted(sets().single())
+        assertNull(sets().single().completedAt)
+        assertEquals(id, sets().single().id)
+    }
+
+    @Test
+    fun `set note is saved trimmed and a blank note clears it`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onSaveSetNote(id, "  felt heavy ")
+        assertEquals("felt heavy", sets().single().note)
+
+        viewModel.onSaveSetNote(id, "   ")
+        assertNull(sets().single().note)
+    }
+
+    @Test
+    fun `delete set removes it`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onDeleteSet(id)
+
+        assertTrue(sets().isEmpty())
+    }
+
+    @Test
+    fun `removing an exercise takes it out of the workout`() = runTest {
+        collectAll()
+
+        viewModel.onRemoveExercise(benchEntryId)
+
+        assertTrue(repository.workout.value!!.exercises.isEmpty())
+    }
+
+    @Test
+    fun `an exercise chosen in the picker is added to the end of the workout`() = runTest {
+        collectAll()
+
+        viewModel.onExercisePicked(7L)
+        viewModel.onExercisePicked(8L)
+
+        val exercises = repository.workout.value!!.exercises
+        assertEquals(listOf("Bench", "Exercise 7", "Exercise 8"), exercises.map { it.exercise.name })
+    }
+
+    @Test
+    fun `rename trims and a blank name clears it`() = runTest {
+        collectAll()
+
+        viewModel.onRename("  Legs ")
+        assertEquals("Legs", repository.workout.value!!.name)
+
+        viewModel.onRename("   ")
+        assertNull(repository.workout.value!!.name)
+    }
+
+    @Test
+    fun `changing the date keeps the name`() = runTest {
+        collectAll()
+
+        viewModel.onDateChange(LocalDate.of(2026, 12, 1))
+
+        assertEquals(LocalDate.of(2026, 12, 1), repository.workout.value!!.date)
+        assertEquals("Push day", repository.workout.value!!.name)
+    }
+
+    @Test
+    fun `finish marks the workout finished then reports done`() = runTest {
+        collectAll()
+        var done = false
+
+        viewModel.onFinish { done = true }
+
+        assertTrue(repository.finished)
+        assertTrue(done)
+    }
+
+    @Test
+    fun `discard deletes the workout then reports done`() = runTest {
+        collectAll()
+        var done = false
+
+        viewModel.onDiscard { done = true }
+
+        assertTrue(repository.deleted)
+        assertTrue(done)
+    }
+
+    @Test
+    fun `elapsed time counts from the start while in progress`() = runTest {
+        clock.now = 9_000L
+        collectAll()
+
+        assertEquals(5_000L, viewModel.elapsedMillis.value)
+    }
+
+    @Test
+    fun `elapsed time of a finished workout is fixed`() = runTest {
+        repository.workout.value = emptyWorkout.copy(endedAt = 7_500L)
+        clock.now = 99_000L
+        collectAll()
+
+        assertEquals(3_500L, viewModel.elapsedMillis.value)
+    }
+}

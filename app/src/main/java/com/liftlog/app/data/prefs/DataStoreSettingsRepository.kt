@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.repository.SettingsRepository
 import java.io.IOException
 import javax.inject.Inject
@@ -33,6 +34,14 @@ class DataStoreSettingsRepository @Inject constructor(
         .map { prefs -> prefs[KEY_DYNAMIC_COLOR] ?: DEFAULT_DYNAMIC_COLOR }
         .distinctUntilChanged()
 
+    override val weightUnit: Flow<WeightUnit> = preferences
+        .map { prefs -> WeightUnit.entries.firstOrNull { it.name == prefs[KEY_WEIGHT_UNIT] } ?: WeightUnit.KG }
+        .distinctUntilChanged()
+
+    override suspend fun setWeightUnit(unit: WeightUnit) {
+        dataStore.edit { prefs -> prefs[KEY_WEIGHT_UNIT] = unit.name }
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs -> prefs[KEY_THEME_MODE] = mode.name }
     }
@@ -45,5 +54,6 @@ class DataStoreSettingsRepository @Inject constructor(
         const val DEFAULT_DYNAMIC_COLOR = false
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val KEY_WEIGHT_UNIT = stringPreferencesKey("weight_unit")
     }
 }

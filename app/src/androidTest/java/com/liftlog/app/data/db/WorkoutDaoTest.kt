@@ -112,6 +112,34 @@ class WorkoutDaoTest {
     }
 
     @Test
+    fun granularSetUpdatesChangeOnlyTheirOwnColumn() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val setId = dao.addSetAtEnd(entry, 60.0, 10, isWarmup = false, note = "keep me")
+        dao.setCompletedAt(setId, 4_000L)
+
+        dao.updateWeightAndReps(setId, weightKg = 62.5, reps = 9)
+        var set = dao.getSet(setId)!!
+        assertEquals(62.5, set.weightKg, 0.0)
+        assertEquals(9, set.reps)
+        assertFalse(set.isWarmup)
+        assertEquals("keep me", set.note)
+        assertEquals(4_000L, set.completedAt)
+
+        dao.updateWarmup(setId, true)
+        set = dao.getSet(setId)!!
+        assertTrue(set.isWarmup)
+        assertEquals(62.5, set.weightKg, 0.0)
+
+        dao.updateNote(setId, null)
+        set = dao.getSet(setId)!!
+        assertNull(set.note)
+        assertTrue(set.isWarmup)
+        assertEquals(4_000L, set.completedAt)
+    }
+
+    @Test
     fun deletingAWorkoutCascadesToExercisesAndSets() = runTest {
         val dao = db.workoutDao()
         val workoutId = dao.insertWorkout(workout())

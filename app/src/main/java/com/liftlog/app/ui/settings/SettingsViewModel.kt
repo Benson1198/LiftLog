@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liftlog.app.domain.model.AppearanceSettings
 import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -21,8 +22,12 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         settings.themeMode,
         settings.dynamicColor,
-    ) { themeMode, dynamicColor ->
-        SettingsUiState.Content(AppearanceSettings(themeMode, dynamicColor))
+        settings.weightUnit,
+    ) { themeMode, dynamicColor, weightUnit ->
+        SettingsUiState.Content(
+            appearance = AppearanceSettings(themeMode, dynamicColor),
+            weightUnit = weightUnit,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -35,6 +40,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onDynamicColorChanged(enabled: Boolean) {
         viewModelScope.launch { settings.setDynamicColor(enabled) }
+    }
+
+    fun onWeightUnitSelected(unit: WeightUnit) {
+        viewModelScope.launch { settings.setWeightUnit(unit) }
     }
 
     private companion object {

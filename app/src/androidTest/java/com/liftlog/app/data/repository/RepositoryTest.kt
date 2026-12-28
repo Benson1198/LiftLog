@@ -125,6 +125,27 @@ class RepositoryTest {
     }
 
     @Test
+    fun granularSetEditsThroughTheRepository() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val workoutId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(workoutId, bench)
+        val set = workouts.addSet(entry, 60.0, 10)
+
+        workouts.updateSetWeightAndReps(set, 62.5, 9)
+        workouts.setSetWarmup(set, true)
+        workouts.setSetNote(set, "  slow  ")
+
+        val stored = workouts.observeWorkout(workoutId).first()!!.exercises.single().sets.single()
+        assertEquals(62.5, stored.weightKg, 0.0)
+        assertEquals(9, stored.reps)
+        assertTrue(stored.isWarmup)
+        assertEquals("slow", stored.note)
+
+        workouts.setSetNote(set, "   ")
+        assertNull(workouts.observeWorkout(workoutId).first()!!.exercises.single().sets.single().note)
+    }
+
+    @Test
     fun duplicateSetAndDeleteSet() = runTest {
         val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
         val workoutId = workouts.startWorkout(today)

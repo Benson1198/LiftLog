@@ -44,6 +44,14 @@ interface WorkoutRepository {
 
     suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?)
 
+    /** Changes only weight (kg) and reps of a set. */
+    suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int)
+
+    suspend fun setSetWarmup(setId: Long, isWarmup: Boolean)
+
+    /** Saves a set note; a blank [note] clears it. */
+    suspend fun setSetNote(setId: Long, note: String?)
+
     suspend fun setSetCompleted(setId: Long, completed: Boolean)
 
     /** Copies a set to the end of its exercise. Returns the new set id, or null if [setId] no longer exists. */

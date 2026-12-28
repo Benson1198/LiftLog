@@ -1,0 +1,185 @@
+package com.liftlog.app.ui.workouts
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.liftlog.app.data.repository.Clock
+import com.liftlog.app.domain.calc.NumberText
+import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.domain.repository.SettingsRepository
+import com.liftlog.app.domain.repository.WorkoutRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ActiveWorkoutViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val workouts: WorkoutRepository,
+    private val settings: SettingsRepository,
+    private val clock: Clock,
+) : ViewModel() {
+
+    private val workoutId: Long = checkNotNull(savedStateHandle[ARG_WORKOUT_ID]) { "workoutId argument is required" }
+
+    private val workout: Flow<Workout?> = workouts.observeWorkout(workoutId)
+
+    val uiState: StateFlow<ActiveWorkoutUiState> = combine(workout, settings.weightUnit) { workout, unit ->
+        if (workout == null) {
+            ActiveWorkoutUiState.NotFound
+        } else {
+            ActiveWorkoutUiState.Content(workout = workout, unit = unit)
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = ActiveWorkoutUiState.Loading,
+    )
+
+    /**
+     * Time since the workout started, ticking every second while it is in progress.
+     * Kept apart from [uiState] so the clock does not redraw the whole screen each second.
+     */
+    val elapsedMillis: StateFlow<Long> = workout
+        .filterNotNull()
+        .flatMapLatest { w -> elapsedFlow(w) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = 0L,
+        )
+
+    // --- Workout ------------------------------------------------------------------------------
+
+    fun onRename(name: String) = updateDetails { w -> Triple(name, w.note, w.date) }
+
+    fun onDateChange(date: LocalDate) = updateDetails { w -> Triple(w.name, w.note, date) }
+
+    /** Marks the workout finished, then calls [onDone] (to leave the screen). */
+    fun onFinish(onDone: () -> Unit) {
+        viewModelScope.launch {
+            workouts.finishWorkout(workoutId)
+            onDone()
+        }
+    }
+
+    /** Deletes the whole workout, then calls [onDone]. */
+    fun onDiscard(onDone: () -> Unit) {
+        viewModelScope.launch {
+            workouts.deleteWorkout(workoutId)
+            onDone()
+        }
+    }
+
+    // --- Exercises ----------------------------------------------------------------------------
+
+    /** Adds the exercise the user chose in the picker to the end of this workout. */
+    fun onExercisePicked(exerciseId: Long) {
+        viewModelScope.launch { workouts.addExercise(workoutId, exerciseId) }
+    }
+
+    fun onRemoveExercise(workoutExerciseId: Long) {
+        viewModelScope.launch { workouts.removeExercise(workoutExerciseId) }
+    }
+
+    // --- Sets ---------------------------------------------------------------------------------
+
+    /** Adds a working set that starts with the same weight and reps as the last set of the exercise. */
+    fun onAddSet(workoutExerciseId: Long) {
+        viewModelScope.launch {
+            val last = currentSets(workoutExerciseId).lastOrNull()
+            workouts.addSet(
+                workoutExerciseId = workoutExerciseId,
+                weightKg = last?.weightKg ?: 0.0,
+                reps = last?.reps ?: 0,
+            )
+        }
+    }
+
+    /** Copies a set (weight, reps and warm-up flag) to the end of its exercise. */
+    fun onDuplicateSet(setId: Long) {
+        viewModelScope.launch { workouts.duplicateSet(setId) }
+    }
+
+    fun onDeleteSet(setId: Long) {
+        viewModelScope.launch { workouts.deleteSet(setId) }
+    }
+
+    /**
+     * Saves what the user typed. Text that is not a valid number is ignored, so a half-typed
+     * value never overwrites the stored one. Weight text is in the user's current unit.
+     */
+    fun onSetValuesChange(setId: Long, weightText: String, repsText: String) {
+        val weight = NumberText.parseWeight(weightText) ?: return
+        val reps = NumberText.parseReps(repsText) ?: return
+        viewModelScope.launch {
+            val unit = settings.weightUnit.first()
+            workouts.updateSetWeightAndReps(setId, UnitConverter.toKg(weight, unit), reps)
+        }
+    }
+
+    fun onToggleWarmup(set: WorkoutSet) {
+        viewModelScope.launch { workouts.setSetWarmup(set.id, !set.isWarmup) }
+    }
+
+    fun onToggleCompleted(set: WorkoutSet) {
+        viewModelScope.launch { workouts.setSetCompleted(set.id, !set.isCompleted) }
+    }
+
+    fun onSaveSetNote(setId: Long, note: String) {
+        viewModelScope.launch { workouts.setSetNote(setId, note) }
+    }
+
+    // --- Helpers ------------------------------------------------------------------------------
+
+    private fun currentSets(workoutExerciseId: Long): List<WorkoutSet> =
+        (uiState.value as? ActiveWorkoutUiState.Content)
+            ?.workout?.exercises
+            ?.firstOrNull { it.id == workoutExerciseId }
+            ?.sets
+            .orEmpty()
+
+    private fun updateDetails(transform: (Workout) -> Triple<String?, String?, LocalDate>) {
+        val current = (uiState.value as? ActiveWorkoutUiState.Content)?.workout ?: return
+        val (name, note, date) = transform(current)
+        viewModelScope.launch { workouts.updateWorkoutDetails(workoutId, name, note, date) }
+    }
+
+    private fun elapsedFlow(workout: Workout): Flow<Long> {
+        val endedAt = workout.endedAt
+        return if (endedAt != null) {
+            flowOf(endedAt - workout.startedAt)
+        } else {
+            flow {
+                while (true) {
+                    emit(clock.nowMillis() - workout.startedAt)
+                    delay(TICK_MILLIS)
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** Navigation argument holding the workout id. */
+        const val ARG_WORKOUT_ID = "workoutId"
+
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
+        private const val TICK_MILLIS = 1_000L
+    }
+}

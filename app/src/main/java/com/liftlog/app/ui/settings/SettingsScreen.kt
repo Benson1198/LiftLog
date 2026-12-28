@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -24,9 +26,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.ThemeMode
+import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.theme.Spacing
 import com.liftlog.app.ui.theme.supportsDynamicColor
+import com.liftlog.app.ui.units.longLabelRes
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -35,6 +39,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         uiState = uiState,
         onThemeModeSelected = viewModel::onThemeModeSelected,
         onDynamicColorChanged = viewModel::onDynamicColorChanged,
+        onWeightUnitSelected = viewModel::onWeightUnitSelected,
     )
 }
 
@@ -43,14 +48,23 @@ private fun SettingsContent(
     uiState: SettingsUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onWeightUnitSelected: (WeightUnit) -> Unit,
 ) {
     Scaffold(topBar = { LiftLogTopBar(stringResource(R.string.nav_settings)) }) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState()),
+        ) {
             when (uiState) {
                 SettingsUiState.Loading -> Unit
                 is SettingsUiState.Content -> {
-                    ThemeSection(
+                    SectionTitle(R.string.settings_section_appearance)
+                    OptionGroup(
+                        titleRes = R.string.settings_theme_title,
+                        options = ThemeMode.entries,
                         selected = uiState.appearance.themeMode,
+                        labelRes = ThemeMode::labelRes,
                         onSelected = onThemeModeSelected,
                     )
                     if (supportsDynamicColor()) {
@@ -59,9 +73,76 @@ private fun SettingsContent(
                             onCheckedChange = onDynamicColorChanged,
                         )
                     }
+                    SectionTitle(R.string.settings_section_units)
+                    OptionGroup(
+                        titleRes = R.string.settings_weight_unit_title,
+                        options = WeightUnit.entries,
+                        selected = uiState.weightUnit,
+                        labelRes = WeightUnit::longLabelRes,
+                        onSelected = onWeightUnitSelected,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(@StringRes titleRes: Int) {
+    Text(
+        text = stringResource(titleRes),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+    )
+}
+
+/** A titled group of mutually exclusive options shown as radio buttons. */
+@Composable
+private fun <T> OptionGroup(
+    @StringRes titleRes: Int,
+    options: List<T>,
+    selected: T,
+    labelRes: (T) -> Int,
+    onSelected: (T) -> Unit,
+) {
+    Text(
+        text = stringResource(titleRes),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(horizontal = Spacing.Medium),
+    )
+    Column(modifier = Modifier.selectableGroup()) {
+        options.forEach { option ->
+            OptionRow(
+                label = stringResource(labelRes(option)),
+                selected = option == selected,
+                onClick = { onSelected(option) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.MinTouchTarget)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = Spacing.Medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The row is the click target; the radio button only reflects state.
+        RadioButton(selected = selected, onClick = null)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = Spacing.Medium),
+        )
     }
 }
 
@@ -91,57 +172,6 @@ private fun DynamicColorRow(
         }
         // The row is the toggle target; the switch only reflects state.
         Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun ThemeSection(
-    selected: ThemeMode,
-    onSelected: (ThemeMode) -> Unit,
-) {
-    Text(
-        text = stringResource(R.string.settings_section_appearance),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
-    )
-    Text(
-        text = stringResource(R.string.settings_theme_title),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.padding(horizontal = Spacing.Medium),
-    )
-    Column(modifier = Modifier.selectableGroup()) {
-        ThemeMode.entries.forEach { mode ->
-            ThemeOptionRow(
-                label = stringResource(mode.labelRes()),
-                selected = mode == selected,
-                onClick = { onSelected(mode) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun ThemeOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = Spacing.MinTouchTarget)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(horizontal = Spacing.Medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The row is the click target; the radio button only reflects state.
-        RadioButton(selected = selected, onClick = null)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = Spacing.Medium),
-        )
     }
 }
 

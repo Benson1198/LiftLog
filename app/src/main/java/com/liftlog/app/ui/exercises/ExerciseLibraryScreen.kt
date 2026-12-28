@@ -51,6 +51,8 @@ import com.liftlog.app.ui.theme.Spacing
 @Composable
 fun ExerciseLibraryScreen(
     onBack: () -> Unit,
+    /** When set, the screen is a picker: tapping any exercise calls this with its id. */
+    onExercisePicked: ((exerciseId: Long) -> Unit)? = null,
     viewModel: ExerciseLibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,7 +64,14 @@ fun ExerciseLibraryScreen(
     }
 
     Scaffold(
-        topBar = { LiftLogTopBar(title = stringResource(R.string.exercises_title), onBack = onBack) },
+        topBar = {
+            LiftLogTopBar(
+                title = stringResource(
+                    if (onExercisePicked != null) R.string.exercises_pick_title else R.string.exercises_title,
+                ),
+                onBack = onBack,
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = viewModel::onAddClick,
@@ -80,13 +89,16 @@ fun ExerciseLibraryScreen(
                 is ExerciseLibraryUiState.Content -> LibraryContent(
                     state = state,
                     searchState = searchState,
+                    isPicker = onExercisePicked != null,
                     onMuscleGroupClick = viewModel::onMuscleGroupClick,
                     onEquipmentClick = viewModel::onEquipmentClick,
                     onClearFilters = {
                         searchState.clearText()
                         viewModel.onClearFilters()
                     },
-                    onExerciseClick = viewModel::onExerciseClick,
+                    onExerciseClick = { exercise ->
+                        if (onExercisePicked != null) onExercisePicked(exercise.id) else viewModel.onExerciseClick(exercise)
+                    },
                 )
             }
         }
@@ -111,6 +123,7 @@ fun ExerciseLibraryScreen(
 private fun LibraryContent(
     state: ExerciseLibraryUiState.Content,
     searchState: TextFieldState,
+    isPicker: Boolean,
     onMuscleGroupClick: (MuscleGroup) -> Unit,
     onEquipmentClick: (Equipment) -> Unit,
     onClearFilters: () -> Unit,
@@ -139,7 +152,7 @@ private fun LibraryContent(
             },
         )
     } else {
-        ExerciseList(sections = state.sections, onExerciseClick = onExerciseClick)
+        ExerciseList(sections = state.sections, isPicker = isPicker, onExerciseClick = onExerciseClick)
     }
 }
 
@@ -211,6 +224,7 @@ private fun FilterRows(
 @Composable
 private fun ExerciseList(
     sections: List<ExerciseSection>,
+    isPicker: Boolean,
     onExerciseClick: (Exercise) -> Unit,
 ) {
     LazyColumn(
@@ -223,7 +237,11 @@ private fun ExerciseList(
                 SectionHeader(text = stringResource(section.muscleGroup.labelRes()))
             }
             items(items = section.exercises, key = { it.id }) { exercise ->
-                ExerciseRow(exercise = exercise, onClick = { onExerciseClick(exercise) })
+                ExerciseRow(
+                    exercise = exercise,
+                    isPicker = isPicker,
+                    onClick = { onExerciseClick(exercise) },
+                )
             }
         }
     }
@@ -245,12 +263,14 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun ExerciseRow(
     exercise: Exercise,
+    isPicker: Boolean,
     onClick: () -> Unit,
 ) {
-    val rowModifier = if (exercise.isCustom) {
-        Modifier.clickable(onClickLabel = stringResource(R.string.exercise_edit_hint), onClick = onClick)
-    } else {
-        Modifier
+    // In the library only custom exercises are tappable (to edit); when picking, every row is.
+    val rowModifier = when {
+        isPicker -> Modifier.clickable(onClickLabel = stringResource(R.string.exercise_pick_hint), onClick = onClick)
+        exercise.isCustom -> Modifier.clickable(onClickLabel = stringResource(R.string.exercise_edit_hint), onClick = onClick)
+        else -> Modifier
     }
     Row(
         modifier = rowModifier
