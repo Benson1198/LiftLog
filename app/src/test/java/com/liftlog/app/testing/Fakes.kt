@@ -1,4 +1,4 @@
-﻿package com.liftlog.app.testing
+package com.liftlog.app.testing
 
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.domain.model.ThemeMode

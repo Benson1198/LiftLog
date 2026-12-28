@@ -15,7 +15,7 @@
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_body">Finished workouts appear here in a calendar and a list.</string>
     <string name="progress_empty_title">Nothing to chart yet</string>
-    <string name="progress_empty_body">Log a few workouts and your strength progress will be charted here.</string>
+    <string name="progress_empty_body">Log a few sets with weight and reps and your strength progress will be charted here.</string>
     <string name="body_empty_title">No body weight entries</string>
     <string name="body_empty_body">Log your body weight to see its trend over time.</string>
 
@@ -31,6 +31,22 @@
         <item quantity="other">%d sets</item>
     </plurals>
 
+    <!-- Progress -->
+    <string name="progress_exercise_label">Exercise</string>
+    <string name="progress_choose_exercise">Choose exercise</string>
+    <string name="progress_metric_max_weight">Max weight</string>
+    <string name="progress_metric_one_rep_max">Est. 1RM</string>
+    <string name="progress_metric_volume">Volume</string>
+    <string name="progress_range_1m">1M</string>
+    <string name="progress_range_3m">3M</string>
+    <string name="progress_range_6m">6M</string>
+    <string name="progress_range_all">All</string>
+    <string name="progress_chart_title">%1$s (%2$s)</string>
+    <string name="progress_chart_cd">Line chart of %1$s for %2$s with %3$d days of data</string>
+    <string name="progress_no_data_in_range">No sets logged in this range. Try a longer one.</string>
+    <string name="progress_stat_best">Best</string>
+    <string name="progress_stat_latest">Latest</string>
+
     <!-- History -->
     <string name="history_mode_calendar">Calendar</string>
     <string name="history_mode_list">List</string>
@@ -41,7 +57,7 @@
     <string name="history_no_workouts_on_day">No workouts on this day.</string>
     <string name="history_open">Open</string>
     <string name="history_card_more">More options for %1$s</string>
-    <string name="history_volume">%1$s %2$s</string>
+    <string name="value_with_unit">%1$s %2$s</string>
     <string name="history_duration_minutes">%1$d min</string>
     <string name="history_duration_hours_minutes">%1$d h %2$d min</string>
     <plurals name="history_day_with_workouts_cd">

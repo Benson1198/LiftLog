@@ -1,10 +1,10 @@
-﻿# LiftLog - Progress
+# LiftLog - Progress
 
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
-- **Phase:** Milestones 1 to 5 done. Plan approved on 2026-12-27.
-- **Next action:** Milestone 6: progress charts (per-exercise max weight, estimated 1RM with the Epley formula, total volume; 1M / 3M / 6M / All range filter; Vico charts with a Canvas fallback). Needs a dated per-exercise set query, the Epley calculator with unit tests, and the Vico dependency (check its current stable version).
+- **Phase:** Milestones 1 to 6 done. Plan approved on 2026-12-27.
+- **Next action:** Milestone 7: body weight (log weight by date, replace the reading for a date, delete, trend chart reusing Vico via a shared line-chart composable; weights stored in kg, shown in the chosen unit). `body_weight` table, DAO and repository already exist from M2.
 - **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
 - **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
 - **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
@@ -30,7 +30,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - [x] 3. Exercise library
 - [x] 4. Workout logging
 - [x] 5. History
-- [ ] 6. Progress charts
+- [x] 6. Progress charts
 - [ ] 7. Body weight
 - [ ] 8. Routines
 - [ ] 9. PRs
@@ -41,7 +41,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 
 ## Versions in use (checked 2026-12-27)
 - Gradle 9.9.4 (wrapper), AGP 9.5.3 (built-in Kotlin, no `kotlin-android` plugin), Kotlin 2.4.21, KSP 2.3.16
-- Hilt 2.61, Compose BOM 2026.12.00, Navigation 2.10.2, DataStore 1.3.0, Lifecycle 2.11.1, Room 2.8.5
+- Hilt 2.61, Compose BOM 2026.12.00, Navigation 2.10.2, DataStore 1.3.0, Lifecycle 2.11.1, Room 2.8.5, Vico 3.4.0
 - compileSdk 37.1 (required by Compose 1.13; AGP auto-downloaded the platform), targetSdk 37, minSdk 26
 - Kotlin 2.5.0 does NOT work yet: Hilt 2.61 fails on Kotlin 2.5 metadata. Stay on 2.4.x until Hilt supports it.
 - Build from terminal: `$env:JAVA_HOME="C:\jdk21.0.11_10"; .\gradlew.bat assembleDebug test`. `local.properties` (gitignored) holds `sdk.dir`.
@@ -53,7 +53,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - **Design reference (user image, 2026-12-28):** dark charcoal screen, outlined rounded cards, large rounded number fields for KG/REPS, green circular check for a completed set, amber accent for warm-up sets and the "NEW PR" chip, blue circular countdown ring for the rest timer, small uppercase gray labels ("ACTIVE WORKOUT", "SET", "KG", "REPS", "REST"), outlined "Add set" and "Skip" buttons. Fallback palette and `MaterialTheme.extendedColors` (success, warmup, personalRecord) implement this. Use these, never hardcoded colors.
 - **Dynamic color (decided 2026-12-28):** opt-in, OFF by default, switch in Settings (shown only on Android 12+). Off = the LiftLog palette from the reference image. `extendedColors` are fixed either way.
 - Database: schema v1 (see `app/schemas/`). Weights in kg, dates as epoch days, `Workout.name` added for titles like "Push day", sets are "done" when `completedAt` is set. Preloaded exercises (~100) are inserted in a Room `onCreate` callback and cannot be edited or deleted; custom ones can.
-- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (37 tests incl. DataStore settings). JVM tests: `.\gradlew.bat test` (77 tests; the DataStore test is on-device because DataStore file replace fails on a Windows JVM).
+- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (39 tests incl. DataStore settings). JVM tests: `.\gradlew.bat test` (109 tests; the DataStore test is on-device because DataStore file replace fails on a Windows JVM).
 
 - **Exercise library (M3):** reached from the list icon in the Workouts top bar (route exercises, bottom bar hidden there). Preloaded exercises are read-only; only custom ones open the edit sheet. Names must be unique (case-insensitive). M4 must reuse the list/filters as a picker.
 - **Compose notes (Material3 1.5):** use ememberBottomSheetState(initialValue = Hidden, enabledValues = ...) (not the deprecated ememberModalBottomSheetState), avoid ListItem (deprecated overload), and drive text fields from local state (TextFieldState), not from a database-backed flow: that dropped/reordered typed characters.
@@ -64,6 +64,10 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - **History (M5):** History tab = Calendar / List toggle. Calendar: month grid (locale first day of week), dot on days with finished workouts, ring on today, filled circle on the selected day, prev/next month, "today" button; the day's workouts are listed under it. List: workouts grouped by month, newest first. Cards show exercises, working sets, volume (in the chosen unit) and duration, with Open and Delete in a menu (delete asks first). Tapping a card opens `workout/{id}` (same screen as logging; for finished workouts the title is "Workout", the clock is fixed, there is no Finish button, and the menu says "Delete workout"). Only finished workouts appear; the in-progress one stays on the Workouts tab. Summaries come from one SQL query (`observeFinishedSummaries`) that counts only working sets with reps > 0.
 - **Testing note:** `connectedDebugAndroidTest` uninstalls the app afterwards, wiping its data. After a test run, reinstall and log new workouts by hand before checking History visually.
 - **Shared test fakes:** `app/src/test/.../testing/Fakes.kt` has `FakeClock`, `FakeSettingsRepository` and `UnsupportedWorkoutRepository` (extend it and override only what a test needs).
+- **Progress (M6):** Progress tab = exercise selector (most recently trained first), metric chips (Max weight / Est. 1RM / Volume), range selector (1M / 3M / 6M / All), a card with Best and Latest and a Vico line chart. One point per day: max weight, best Epley 1RM (`OneRepMax.epley`; 1 rep = the weight, `w * (1 + reps / 30)` otherwise) or sum of weight x reps. Only working sets (no warm-ups) with reps > 0 and weight > 0 count, so pure bodyweight exercises with no added weight do not chart. Sets from an unfinished workout are included. The Y axis fits the data (never below 0) and snaps to round numbers (`chartYRange`).
+- **Vico 3.4.0 API notes** (differs from 2.x docs): package `com.patrykandpatrick.vico.compose.cartesian...`; colors are `Fill(color)` (no `fill()` helper); a point is `LineCartesianLayer.Point(component)`; use `lineModel { series(x, y) }` (`lineSeries` is deprecated); theme via `ProvideVicoTheme(rememberM3VicoTheme())`; fixed Y range via `CartesianLayerRangeProvider.fixed(minY, maxY)`. A date label can clip as "Nov ..." when Y labels are wide (cosmetic, left as is).
+- **Tooling:** PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM, which breaks `libs.versions.toml`. Edit with the Edit tool or `[IO.File]::WriteAllText(path, text, New-Object Text.UTF8Encoding($false))`.
+- **Seeding chart data on the emulator:** `tools/seed_history.py` fills a pulled copy of `liftlog.db` with 14 weekly workouts (bench and squat). Steps: launch the app once so the DB exists, `adb shell am force-stop`, pull `databases/liftlog.db` (+ `-wal`, `-shm`) with `adb exec-out run-as com.liftlog.app cat`, run `python tools/seed_history.py <db> <today>`, push the main file back with `adb push` to `/data/local/tmp` then `run-as ... cp`, and delete the old `-wal`/`-shm` on the device.
 ## Open questions
 - (none yet)
 
@@ -75,4 +79,4 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - 2026-12-28: M3 done. Exercise library screens: grouped sticky-header list, search, muscle-group and equipment filter chips, empty state with Clear filters, add/edit/delete custom exercises in a bottom sheet with validation. Tests: 19 JVM, 32 on device, all passing. Checked on emulator in light and dark.
 - 2026-12-28: M4 done. Start/resume/finish/discard workouts, exercise picker, set logging (weight, reps, warm-up flag, done check, notes, duplicate, delete), kg/lb setting with conversion, elapsed clock, date change. 60 JVM + 35 device tests pass. Checked on emulator in light and dark.
 - 2026-12-28: M5 done. History tab with calendar and list views, workout summary cards, open and delete, finished-workout wording in the workout screen. 77 JVM + 37 device tests pass. Checked on emulator in light and dark.
-
+- 2026-12-28: M6 done. Progress tab with Vico charts, Epley 1RM, range filter, round-number axis. 109 JVM + 39 device tests pass. Checked on the emulator in light and dark with seeded data.

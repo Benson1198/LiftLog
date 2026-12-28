@@ -8,6 +8,7 @@ import com.liftlog.app.data.db.LiftLogDatabase
 import com.liftlog.app.data.db.dao.BodyWeightDao
 import com.liftlog.app.data.db.dao.ExerciseDao
 import com.liftlog.app.data.db.dao.PersonalRecordDao
+import com.liftlog.app.data.db.dao.ProgressDao
 import com.liftlog.app.data.db.dao.RoutineDao
 import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.seed.ExerciseSeedCallback
@@ -16,11 +17,13 @@ import com.liftlog.app.data.prefs.settingsDataStore
 import com.liftlog.app.data.repository.BodyWeightRepositoryImpl
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.data.repository.ExerciseRepositoryImpl
+import com.liftlog.app.data.repository.ProgressRepositoryImpl
 import com.liftlog.app.data.repository.RoutineRepositoryImpl
 import com.liftlog.app.data.repository.SystemClock
 import com.liftlog.app.data.repository.WorkoutRepositoryImpl
 import com.liftlog.app.domain.repository.BodyWeightRepository
 import com.liftlog.app.domain.repository.ExerciseRepository
+import com.liftlog.app.domain.repository.ProgressRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
@@ -61,6 +64,8 @@ object DatabaseModule {
     @Provides fun provideBodyWeightDao(db: LiftLogDatabase): BodyWeightDao = db.bodyWeightDao()
 
     @Provides fun providePersonalRecordDao(db: LiftLogDatabase): PersonalRecordDao = db.personalRecordDao()
+
+    @Provides fun provideProgressDao(db: LiftLogDatabase): ProgressDao = db.progressDao()
 }
 
 @Module
@@ -80,6 +85,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBodyWeightRepository(impl: BodyWeightRepositoryImpl): BodyWeightRepository
+
+    @Binds
+    abstract fun bindProgressRepository(impl: ProgressRepositoryImpl): ProgressRepository
 
     @Binds
     abstract fun bindClock(impl: SystemClock): Clock

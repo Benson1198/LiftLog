@@ -123,7 +123,7 @@ private fun summaryLine(summary: WorkoutSummary, unit: WeightUnit): String {
     if (summary.volumeKg > 0.0) {
         val volume = UnitConverter.fromKg(summary.volumeKg, unit).roundToLong()
         parts += stringResource(
-            R.string.history_volume,
+            R.string.value_with_unit,
             NumberFormat.getIntegerInstance().format(volume),
             stringResource(unit.shortLabelRes()),
         )

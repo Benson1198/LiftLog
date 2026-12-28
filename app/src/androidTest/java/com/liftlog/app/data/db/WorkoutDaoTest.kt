@@ -224,6 +224,51 @@ class WorkoutDaoTest {
     }
 
     @Test
+    fun progressSetPointsAreWorkingSetsOfThatExerciseOldestFirst() = runTest {
+        val dao = db.workoutDao()
+        val progress = db.progressDao()
+        val earlier = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 1)))
+        val later = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 10)))
+
+        val benchLater = dao.addExerciseAtEnd(later, benchId)
+        val benchEarlier = dao.addExerciseAtEnd(earlier, benchId)
+        val squatEntry = dao.addExerciseAtEnd(later, squatId)
+        dao.addSetAtEnd(benchLater, 85.0, 5, isWarmup = false, note = null)
+        dao.addSetAtEnd(benchLater, 40.0, 10, isWarmup = true, note = null) // warm-up
+        dao.addSetAtEnd(benchLater, 90.0, 0, isWarmup = false, note = null) // no reps
+        dao.addSetAtEnd(benchLater, 0.0, 12, isWarmup = false, note = null) // no weight
+        dao.addSetAtEnd(benchEarlier, 80.0, 8, isWarmup = false, note = null)
+        dao.addSetAtEnd(squatEntry, 120.0, 5, isWarmup = false, note = null) // other exercise
+
+        val points = progress.observeSetPoints(benchId).first()
+
+        assertEquals(listOf(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10)), points.map { it.date })
+        assertEquals(listOf(80.0, 85.0), points.map { it.weightKg })
+        assertEquals(listOf(8, 5), points.map { it.reps })
+    }
+
+    @Test
+    fun exercisesWithHistoryAreChartableOnesMostRecentFirst() = runTest {
+        val dao = db.workoutDao()
+        val progress = db.progressDao()
+        val curlId = db.exerciseDao().insert(exerciseEntity("Curl"))
+        val unusedId = db.exerciseDao().insert(exerciseEntity("Unused"))
+        val warmupOnlyId = db.exerciseDao().insert(exerciseEntity("Warm-up only"))
+
+        val old = dao.insertWorkout(workout(date = LocalDate.of(2026, 11, 1)))
+        val recent = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 15)))
+        dao.addSetAtEnd(dao.addExerciseAtEnd(old, benchId), 80.0, 5, isWarmup = false, note = null)
+        dao.addSetAtEnd(dao.addExerciseAtEnd(old, curlId), 20.0, 10, isWarmup = false, note = null)
+        dao.addSetAtEnd(dao.addExerciseAtEnd(recent, curlId), 22.5, 10, isWarmup = false, note = null)
+        dao.addSetAtEnd(dao.addExerciseAtEnd(recent, warmupOnlyId), 20.0, 10, isWarmup = true, note = null)
+        dao.addExerciseAtEnd(recent, unusedId) // exercise with no sets
+
+        val names = progress.observeExercisesWithHistory().first().map { it.name }
+
+        assertEquals(listOf("Curl", "Bench"), names)
+    }
+
+    @Test
     fun summariesUpdateWhenAWorkoutIsFinishedOrDeleted() = runTest {
         val dao = db.workoutDao()
         val id = dao.insertWorkout(workout())

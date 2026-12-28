@@ -1,4 +1,4 @@
-﻿package com.liftlog.app.ui.workouts
+package com.liftlog.app.ui.workouts
 
 import androidx.lifecycle.SavedStateHandle
 import com.liftlog.app.domain.calc.UnitConverter
