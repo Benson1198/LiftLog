@@ -1,0 +1,102 @@
+package com.liftlog.app.data.repository
+
+import com.liftlog.app.data.db.dao.RoutineDao
+import com.liftlog.app.data.db.dao.WorkoutDao
+import com.liftlog.app.data.db.entity.WorkoutEntity
+import com.liftlog.app.data.mapper.toDomain
+import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.repository.WorkoutRepository
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+@Singleton
+class WorkoutRepositoryImpl @Inject constructor(
+    private val workoutDao: WorkoutDao,
+    private val routineDao: RoutineDao,
+    private val clock: Clock,
+) : WorkoutRepository {
+
+    override fun observeWorkout(id: Long): Flow<Workout?> =
+        workoutDao.observeWorkout(id).map { it?.toDomain() }
+
+    override fun observeActiveWorkout(): Flow<Workout?> =
+        workoutDao.observeActiveWorkout().map { it?.toDomain() }
+
+    override fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>> =
+        workoutDao.observeWorkoutsBetween(start, end).map { list -> list.map { it.toDomain() } }
+
+    override fun observeWorkoutDates(): Flow<List<LocalDate>> = workoutDao.observeWorkoutDates()
+
+    override suspend fun startWorkout(date: LocalDate, name: String?): Long =
+        workoutDao.insertWorkout(newWorkout(date = date, name = name, routineId = null))
+
+    override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long {
+        val routineExercises = routineDao.getRoutineExercises(routineId)
+        return workoutDao.createFromRoutine(
+            workout = newWorkout(date = date, name = null, routineId = routineId),
+            routineExercises = routineExercises,
+        )
+    }
+
+    override suspend fun finishWorkout(id: Long) {
+        workoutDao.setEndedAt(id, clock.nowMillis())
+    }
+
+    override suspend fun reopenWorkout(id: Long) {
+        workoutDao.setEndedAt(id, null)
+    }
+
+    override suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate) {
+        val existing = workoutDao.getWorkoutEntity(id) ?: return
+        workoutDao.updateWorkout(
+            existing.copy(
+                name = name?.trim()?.takeIf { it.isNotEmpty() },
+                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                date = date,
+            ),
+        )
+    }
+
+    override suspend fun deleteWorkout(id: Long) = workoutDao.deleteWorkout(id)
+
+    override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long =
+        workoutDao.addExerciseAtEnd(workoutId, exerciseId)
+
+    override suspend fun removeExercise(workoutExerciseId: Long) =
+        workoutDao.deleteWorkoutExercise(workoutExerciseId)
+
+    override suspend fun addSet(
+        workoutExerciseId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+    ): Long = workoutDao.addSetAtEnd(workoutExerciseId, weightKg, reps, isWarmup, note)
+
+    override suspend fun updateSet(
+        setId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+    ) = workoutDao.updateSetValues(setId, weightKg, reps, isWarmup, note?.trim()?.takeIf { it.isNotEmpty() })
+
+    override suspend fun setSetCompleted(setId: Long, completed: Boolean) =
+        workoutDao.setCompletedAt(setId, if (completed) clock.nowMillis() else null)
+
+    override suspend fun duplicateSet(setId: Long): Long? = workoutDao.duplicateSetAtEnd(setId)
+
+    override suspend fun deleteSet(setId: Long) = workoutDao.deleteSet(setId)
+
+    private fun newWorkout(date: LocalDate, name: String?, routineId: Long?) = WorkoutEntity(
+        date = date,
+        name = name?.trim()?.takeIf { it.isNotEmpty() },
+        startedAt = clock.nowMillis(),
+        endedAt = null,
+        note = null,
+        routineId = routineId,
+    )
+}

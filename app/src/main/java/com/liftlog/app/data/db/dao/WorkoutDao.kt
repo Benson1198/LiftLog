@@ -1,0 +1,167 @@
+package com.liftlog.app.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.liftlog.app.data.db.entity.RoutineExerciseEntity
+import com.liftlog.app.data.db.entity.WorkoutEntity
+import com.liftlog.app.data.db.entity.WorkoutExerciseEntity
+import com.liftlog.app.data.db.entity.WorkoutSetEntity
+import com.liftlog.app.data.db.relation.WorkoutWithDetails
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+/** Abstract class (not interface) so multi-step operations can be [Transaction] methods with bodies. */
+@Dao
+abstract class WorkoutDao {
+
+    // --- Workouts ---------------------------------------------------------------------------
+
+    @Insert
+    abstract suspend fun insertWorkout(workout: WorkoutEntity): Long
+
+    @Update
+    abstract suspend fun updateWorkout(workout: WorkoutEntity)
+
+    @Query("DELETE FROM workout WHERE id = :id")
+    abstract suspend fun deleteWorkout(id: Long)
+
+    @Query("UPDATE workout SET endedAt = :endedAt WHERE id = :id")
+    abstract suspend fun setEndedAt(id: Long, endedAt: Long?)
+
+    @Query("SELECT * FROM workout WHERE id = :id")
+    abstract suspend fun getWorkoutEntity(id: Long): WorkoutEntity?
+
+    @Transaction
+    @Query("SELECT * FROM workout WHERE id = :id")
+    abstract suspend fun getWorkout(id: Long): WorkoutWithDetails?
+
+    @Transaction
+    @Query("SELECT * FROM workout WHERE id = :id")
+    abstract fun observeWorkout(id: Long): Flow<WorkoutWithDetails?>
+
+    /** The most recently started workout that has not been finished, if any. */
+    @Transaction
+    @Query("SELECT * FROM workout WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    abstract fun observeActiveWorkout(): Flow<WorkoutWithDetails?>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM workout
+        WHERE date BETWEEN :start AND :end
+        ORDER BY date DESC, startedAt DESC
+        """,
+    )
+    abstract fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<WorkoutWithDetails>>
+
+    @Query("SELECT DISTINCT date FROM workout ORDER BY date")
+    abstract fun observeWorkoutDates(): Flow<List<LocalDate>>
+
+    // --- Exercises within a workout ---------------------------------------------------------
+
+    @Insert
+    abstract suspend fun insertWorkoutExercise(workoutExercise: WorkoutExerciseEntity): Long
+
+    @Query("DELETE FROM workout_exercise WHERE id = :id")
+    abstract suspend fun deleteWorkoutExercise(id: Long)
+
+    @Query("SELECT COALESCE(MAX(position), -1) FROM workout_exercise WHERE workoutId = :workoutId")
+    abstract suspend fun maxExercisePosition(workoutId: Long): Int
+
+    @Transaction
+    open suspend fun addExerciseAtEnd(workoutId: Long, exerciseId: Long): Long {
+        val position = maxExercisePosition(workoutId) + 1
+        return insertWorkoutExercise(
+            WorkoutExerciseEntity(workoutId = workoutId, exerciseId = exerciseId, position = position),
+        )
+    }
+
+    /** Creates a workout and one (empty) exercise entry per routine exercise, in routine order. */
+    @Transaction
+    open suspend fun createFromRoutine(
+        workout: WorkoutEntity,
+        routineExercises: List<RoutineExerciseEntity>,
+    ): Long {
+        val workoutId = insertWorkout(workout)
+        routineExercises.sortedBy { it.position }.forEachIndexed { index, routineExercise ->
+            insertWorkoutExercise(
+                WorkoutExerciseEntity(
+                    workoutId = workoutId,
+                    exerciseId = routineExercise.exerciseId,
+                    position = index,
+                ),
+            )
+        }
+        return workoutId
+    }
+
+    // --- Sets -------------------------------------------------------------------------------
+
+    @Insert
+    abstract suspend fun insertSet(set: WorkoutSetEntity): Long
+
+    @Query("SELECT * FROM workout_set WHERE id = :id")
+    abstract suspend fun getSet(id: Long): WorkoutSetEntity?
+
+    @Query(
+        """
+        UPDATE workout_set
+        SET weightKg = :weightKg, reps = :reps, isWarmup = :isWarmup, note = :note
+        WHERE id = :id
+        """,
+    )
+    abstract suspend fun updateSetValues(
+        id: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+    )
+
+    @Query("UPDATE workout_set SET completedAt = :completedAt WHERE id = :id")
+    abstract suspend fun setCompletedAt(id: Long, completedAt: Long?)
+
+    @Query("DELETE FROM workout_set WHERE id = :id")
+    abstract suspend fun deleteSet(id: Long)
+
+    @Query("SELECT COALESCE(MAX(position), -1) FROM workout_set WHERE workoutExerciseId = :workoutExerciseId")
+    abstract suspend fun maxSetPosition(workoutExerciseId: Long): Int
+
+    @Transaction
+    open suspend fun addSetAtEnd(
+        workoutExerciseId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+    ): Long {
+        val position = maxSetPosition(workoutExerciseId) + 1
+        return insertSet(
+            WorkoutSetEntity(
+                workoutExerciseId = workoutExerciseId,
+                position = position,
+                weightKg = weightKg,
+                reps = reps,
+                isWarmup = isWarmup,
+                note = note,
+                completedAt = null,
+            ),
+        )
+    }
+
+    /** Copies weight, reps and warm-up flag to a new, not-yet-completed set at the end. Null if [setId] is gone. */
+    @Transaction
+    open suspend fun duplicateSetAtEnd(setId: Long): Long? {
+        val source = getSet(setId) ?: return null
+        return addSetAtEnd(
+            workoutExerciseId = source.workoutExerciseId,
+            weightKg = source.weightKg,
+            reps = source.reps,
+            isWarmup = source.isWarmup,
+            note = null,
+        )
+    }
+}

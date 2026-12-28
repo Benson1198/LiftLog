@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shown before Compose draws its first frame. -->
-    <color name="window_background">#FEFBFF</color>
-    <color name="ic_launcher_background">#4152B0</color>
+    <!-- Shown before Compose draws its first frame. Matches the fallback background. -->
+    <color name="window_background">#F5F5F5</color>
+    <color name="ic_launcher_background">#1B63BF</color>
 </resources>

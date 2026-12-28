@@ -1,0 +1,229 @@
+package com.liftlog.app.data.db
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liftlog.app.data.db.entity.WorkoutEntity
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class WorkoutDaoTest {
+
+    private lateinit var db: LiftLogDatabase
+    private var benchId = 0L
+    private var squatId = 0L
+
+    @Before
+    fun setUp() = runTest {
+        db = createEmptyInMemoryDatabase()
+        benchId = db.exerciseDao().insert(exerciseEntity("Bench"))
+        squatId = db.exerciseDao().insert(exerciseEntity("Squat"))
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun workout(
+        date: LocalDate = LocalDate.of(2026, 12, 27),
+        startedAt: Long = 1_000L,
+        endedAt: Long? = null,
+    ) = WorkoutEntity(
+        date = date,
+        name = "Push day",
+        startedAt = startedAt,
+        endedAt = endedAt,
+        note = null,
+        routineId = null,
+    )
+
+    @Test
+    fun exercisesAndSetsKeepOrderAndAppearInWorkoutDetails() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val benchEntry = dao.addExerciseAtEnd(workoutId, benchId)
+        val squatEntry = dao.addExerciseAtEnd(workoutId, squatId)
+        dao.addSetAtEnd(benchEntry, 40.0, 10, isWarmup = true, note = null)
+        dao.addSetAtEnd(benchEntry, 80.0, 8, isWarmup = false, note = "easy")
+        dao.addSetAtEnd(squatEntry, 100.0, 5, isWarmup = false, note = null)
+
+        val details = dao.getWorkout(workoutId)
+        assertNotNull(details)
+        val exercises = details!!.exercises.sortedBy { it.workoutExercise.position }
+        assertEquals(listOf("Bench", "Squat"), exercises.map { it.exercise.name })
+        assertEquals(listOf(0, 1), exercises.map { it.workoutExercise.position })
+
+        val benchSets = exercises[0].sets.sortedBy { it.position }
+        assertEquals(listOf(0, 1), benchSets.map { it.position })
+        assertEquals(listOf(40.0, 80.0), benchSets.map { it.weightKg })
+        assertTrue(benchSets[0].isWarmup)
+        assertEquals("easy", benchSets[1].note)
+        assertNull(benchSets[0].completedAt)
+    }
+
+    @Test
+    fun duplicateSetCopiesValuesToTheEndAsNotCompleted() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val first = dao.addSetAtEnd(entry, 82.5, 6, isWarmup = false, note = "note")
+        dao.setCompletedAt(first, 5_000L)
+
+        val copyId = dao.duplicateSetAtEnd(first)
+
+        assertNotNull(copyId)
+        val copy = dao.getSet(copyId!!)!!
+        assertEquals(82.5, copy.weightKg, 0.0)
+        assertEquals(6, copy.reps)
+        assertEquals(1, copy.position)
+        assertNull("A duplicate starts as not completed", copy.completedAt)
+        assertNull("Notes are not copied", copy.note)
+        assertEquals(5_000L, dao.getSet(first)!!.completedAt)
+        assertNull(dao.duplicateSetAtEnd(999_999L))
+    }
+
+    @Test
+    fun updateSetValuesAndCompletionAreStored() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val setId = dao.addSetAtEnd(entry, 60.0, 10, isWarmup = false, note = null)
+
+        dao.updateSetValues(setId, weightKg = 62.5, reps = 9, isWarmup = true, note = "grip")
+        dao.setCompletedAt(setId, 9_000L)
+
+        val set = dao.getSet(setId)!!
+        assertEquals(62.5, set.weightKg, 0.0)
+        assertEquals(9, set.reps)
+        assertTrue(set.isWarmup)
+        assertEquals("grip", set.note)
+        assertEquals(9_000L, set.completedAt)
+
+        dao.setCompletedAt(setId, null)
+        assertNull(dao.getSet(setId)!!.completedAt)
+    }
+
+    @Test
+    fun deletingAWorkoutCascadesToExercisesAndSets() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val setId = dao.addSetAtEnd(entry, 60.0, 10, isWarmup = false, note = null)
+
+        dao.deleteWorkout(workoutId)
+
+        assertNull(dao.getWorkout(workoutId))
+        assertNull(dao.getSet(setId))
+        assertNotNull("The exercise library is untouched", db.exerciseDao().getById(benchId))
+    }
+
+    @Test
+    fun removingAnExerciseFromAWorkoutRemovesItsSets() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val setId = dao.addSetAtEnd(entry, 60.0, 10, isWarmup = false, note = null)
+
+        dao.deleteWorkoutExercise(entry)
+
+        assertNull(dao.getSet(setId))
+        assertTrue(dao.getWorkout(workoutId)!!.exercises.isEmpty())
+    }
+
+    @Test
+    fun deletingALoggedExerciseRemovesItsSetsFromHistory() = runTest {
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout())
+        val entry = dao.addExerciseAtEnd(workoutId, benchId)
+        val setId = dao.addSetAtEnd(entry, 60.0, 10, isWarmup = false, note = null)
+
+        db.exerciseDao().deleteCustom(benchId)
+
+        assertNull(dao.getSet(setId))
+    }
+
+    @Test
+    fun workoutsBetweenIsInclusiveAndNewestFirst() = runTest {
+        val dao = db.workoutDao()
+        val first = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 1)))
+        val second = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 15)))
+        val third = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 31)))
+        dao.insertWorkout(workout(date = LocalDate.of(2027, 1, 1)))
+
+        val ids = dao.observeWorkoutsBetween(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+            .first().map { it.workout.id }
+
+        assertEquals(listOf(third, second, first), ids)
+    }
+
+    @Test
+    fun workoutDatesAreDistinctAndAscending() = runTest {
+        val dao = db.workoutDao()
+        dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 20)))
+        dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 5)))
+        dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 20)))
+
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 20)),
+            dao.observeWorkoutDates().first(),
+        )
+    }
+
+    @Test
+    fun activeWorkoutIsTheLatestUnfinishedOne() = runTest {
+        val dao = db.workoutDao()
+        assertNull(dao.observeActiveWorkout().first())
+
+        dao.insertWorkout(workout(startedAt = 1_000L, endedAt = 2_000L))
+        val older = dao.insertWorkout(workout(startedAt = 3_000L))
+        val newer = dao.insertWorkout(workout(startedAt = 4_000L))
+
+        assertEquals(newer, dao.observeActiveWorkout().first()!!.workout.id)
+
+        dao.setEndedAt(newer, 5_000L)
+        assertEquals(older, dao.observeActiveWorkout().first()!!.workout.id)
+    }
+
+    @Test
+    fun createFromRoutineAddsExercisesInRoutineOrder() = runTest {
+        val routineDao = db.routineDao()
+        val routineId = routineDao.createRoutine("Push", listOf(squatId to 3, benchId to 4))
+        val dao = db.workoutDao()
+
+        val workoutId = dao.createFromRoutine(
+            workout().copy(routineId = routineId),
+            routineDao.getRoutineExercises(routineId),
+        )
+
+        val details = dao.getWorkout(workoutId)!!
+        assertEquals(routineId, details.workout.routineId)
+        assertEquals(
+            listOf("Squat", "Bench"),
+            details.exercises.sortedBy { it.workoutExercise.position }.map { it.exercise.name },
+        )
+        assertTrue(details.exercises.all { it.sets.isEmpty() })
+    }
+
+    @Test
+    fun deletingARoutineKeepsWorkoutsDoneFromIt() = runTest {
+        val routineDao = db.routineDao()
+        val routineId = routineDao.createRoutine("Push", listOf(benchId to 3))
+        val dao = db.workoutDao()
+        val workoutId = dao.insertWorkout(workout().copy(routineId = routineId))
+
+        routineDao.delete(routineId)
+
+        val remaining = dao.getWorkoutEntity(workoutId)
+        assertNotNull(remaining)
+        assertNull(remaining!!.routineId)
+        assertFalse(routineDao.getRoutineExercises(routineId).isNotEmpty())
+    }
+}

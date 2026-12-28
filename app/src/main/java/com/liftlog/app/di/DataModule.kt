@@ -3,9 +3,27 @@ package com.liftlog.app.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.room.Room
+import com.liftlog.app.data.db.LiftLogDatabase
+import com.liftlog.app.data.db.dao.BodyWeightDao
+import com.liftlog.app.data.db.dao.ExerciseDao
+import com.liftlog.app.data.db.dao.PersonalRecordDao
+import com.liftlog.app.data.db.dao.RoutineDao
+import com.liftlog.app.data.db.dao.WorkoutDao
+import com.liftlog.app.data.db.seed.ExerciseSeedCallback
 import com.liftlog.app.data.prefs.DataStoreSettingsRepository
 import com.liftlog.app.data.prefs.settingsDataStore
+import com.liftlog.app.data.repository.BodyWeightRepositoryImpl
+import com.liftlog.app.data.repository.Clock
+import com.liftlog.app.data.repository.ExerciseRepositoryImpl
+import com.liftlog.app.data.repository.RoutineRepositoryImpl
+import com.liftlog.app.data.repository.SystemClock
+import com.liftlog.app.data.repository.WorkoutRepositoryImpl
+import com.liftlog.app.domain.repository.BodyWeightRepository
+import com.liftlog.app.domain.repository.ExerciseRepository
+import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
+import com.liftlog.app.domain.repository.WorkoutRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -26,7 +44,43 @@ object DataStoreModule {
 
 @Module
 @InstallIn(SingletonComponent::class)
+object DatabaseModule {
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): LiftLogDatabase =
+        Room.databaseBuilder(context, LiftLogDatabase::class.java, LiftLogDatabase.NAME)
+            .addCallback(ExerciseSeedCallback)
+            .build()
+
+    @Provides fun provideExerciseDao(db: LiftLogDatabase): ExerciseDao = db.exerciseDao()
+
+    @Provides fun provideWorkoutDao(db: LiftLogDatabase): WorkoutDao = db.workoutDao()
+
+    @Provides fun provideRoutineDao(db: LiftLogDatabase): RoutineDao = db.routineDao()
+
+    @Provides fun provideBodyWeightDao(db: LiftLogDatabase): BodyWeightDao = db.bodyWeightDao()
+
+    @Provides fun providePersonalRecordDao(db: LiftLogDatabase): PersonalRecordDao = db.personalRecordDao()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
     @Binds
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun bindExerciseRepository(impl: ExerciseRepositoryImpl): ExerciseRepository
+
+    @Binds
+    abstract fun bindWorkoutRepository(impl: WorkoutRepositoryImpl): WorkoutRepository
+
+    @Binds
+    abstract fun bindRoutineRepository(impl: RoutineRepositoryImpl): RoutineRepository
+
+    @Binds
+    abstract fun bindBodyWeightRepository(impl: BodyWeightRepositoryImpl): BodyWeightRepository
+
+    @Binds
+    abstract fun bindClock(impl: SystemClock): Clock
 }

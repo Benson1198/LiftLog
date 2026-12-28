@@ -1,0 +1,190 @@
+package com.liftlog.app.data.repository
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liftlog.app.data.db.LiftLogDatabase
+import com.liftlog.app.data.db.createEmptyInMemoryDatabase
+import com.liftlog.app.domain.model.Equipment
+import com.liftlog.app.domain.model.ExerciseFilter
+import com.liftlog.app.domain.model.MuscleGroup
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Exercises the repositories end to end against an in-memory database. */
+@RunWith(AndroidJUnit4::class)
+class RepositoryTest {
+
+    private class FakeClock(var now: Long = 1_000L) : Clock {
+        override fun nowMillis(): Long = now
+    }
+
+    private lateinit var db: LiftLogDatabase
+    private lateinit var clock: FakeClock
+    private lateinit var exercises: ExerciseRepositoryImpl
+    private lateinit var workouts: WorkoutRepositoryImpl
+    private lateinit var routines: RoutineRepositoryImpl
+
+    private val today = LocalDate.of(2026, 12, 28)
+
+    @Before
+    fun setUp() {
+        db = createEmptyInMemoryDatabase()
+        clock = FakeClock()
+        exercises = ExerciseRepositoryImpl(db.exerciseDao())
+        workouts = WorkoutRepositoryImpl(db.workoutDao(), db.routineDao(), clock)
+        routines = RoutineRepositoryImpl(db.routineDao(), db.workoutDao())
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    @Test
+    fun customExerciseLifecycle() = runTest {
+        val id = exercises.createCustomExercise("  Zercher Squat  ", MuscleGroup.QUADS, Equipment.BARBELL)
+
+        val created = exercises.getExercise(id)!!
+        assertEquals("Zercher Squat", created.name)
+        assertTrue(created.isCustom)
+
+        exercises.updateCustomExercise(created.copy(name = "Zercher Squat 2", muscleGroup = MuscleGroup.GLUTES))
+        assertEquals(MuscleGroup.GLUTES, exercises.getExercise(id)!!.muscleGroup)
+
+        val found = exercises.observeExercises(ExerciseFilter(query = " zercher ")).first()
+        assertEquals(listOf("Zercher Squat 2"), found.map { it.name })
+
+        assertTrue(exercises.deleteCustomExercise(id))
+        assertNull(exercises.getExercise(id))
+        assertFalse("Deleting a missing exercise reports false", exercises.deleteCustomExercise(id))
+    }
+
+    @Test
+    fun presetExercisesCannotBeEditedOrDeleted() = runTest {
+        val presetId = db.exerciseDao().insert(
+            com.liftlog.app.data.db.exerciseEntity("Preset", isCustom = false),
+        )
+
+        exercises.updateCustomExercise(exercises.getExercise(presetId)!!.copy(name = "Hacked"))
+        assertFalse(exercises.deleteCustomExercise(presetId))
+
+        assertEquals("Preset", exercises.getExercise(presetId)!!.name)
+    }
+
+    @Test
+    fun loggingAWorkoutEndToEnd() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+
+        val workoutId = workouts.startWorkout(today, name = "  Push day ")
+        val entry = workouts.addExercise(workoutId, bench)
+        val warmup = workouts.addSet(entry, 40.0, 10, isWarmup = true)
+        val working = workouts.addSet(entry, 80.0, 8)
+
+        clock.now = 2_000L
+        workouts.setSetCompleted(warmup, true)
+        workouts.setSetCompleted(working, true)
+        workouts.setSetCompleted(working, false)
+        workouts.updateSet(working, 82.5, 7, isWarmup = false, note = "  slow  ")
+
+        val active = workouts.observeActiveWorkout().first()!!
+        assertEquals("Push day", active.name)
+        assertFalse(active.isFinished)
+        val sets = active.exercises.single().sets
+        assertEquals(2_000L, sets[0].completedAt)
+        assertTrue(sets[0].isWarmup)
+        assertNull(sets[1].completedAt)
+        assertEquals(82.5, sets[1].weightKg, 0.0)
+        assertEquals("slow", sets[1].note)
+
+        clock.now = 3_000L
+        workouts.finishWorkout(workoutId)
+
+        val finished = workouts.observeWorkout(workoutId).first()!!
+        assertTrue(finished.isFinished)
+        assertEquals(3_000L, finished.endedAt)
+        assertNull(workouts.observeActiveWorkout().first())
+
+        workouts.reopenWorkout(workoutId)
+        assertNotNull(workouts.observeActiveWorkout().first())
+    }
+
+    @Test
+    fun duplicateSetAndDeleteSet() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val workoutId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(workoutId, bench)
+        val set = workouts.addSet(entry, 60.0, 10)
+
+        val copy = workouts.duplicateSet(set)!!
+        assertEquals(2, workouts.observeWorkout(workoutId).first()!!.exercises.single().sets.size)
+
+        workouts.deleteSet(copy)
+        assertEquals(1, workouts.observeWorkout(workoutId).first()!!.exercises.single().sets.size)
+        assertNull(workouts.duplicateSet(copy))
+    }
+
+    @Test
+    fun updateWorkoutDetailsTrimsAndMovesTheDate() = runTest {
+        val workoutId = workouts.startWorkout(today)
+
+        workouts.updateWorkoutDetails(workoutId, name = " Legs ", note = "   ", date = today.minusDays(1))
+
+        val workout = workouts.observeWorkout(workoutId).first()!!
+        assertEquals("Legs", workout.name)
+        assertNull("A blank note is stored as null", workout.note)
+        assertEquals(today.minusDays(1), workout.date)
+    }
+
+    @Test
+    fun routineFromWorkoutCountsOnlyWorkingSets() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val stretch = exercises.createCustomExercise("Stretch", MuscleGroup.ABS, Equipment.BODYWEIGHT)
+        val workoutId = workouts.startWorkout(today)
+        val benchEntry = workouts.addExercise(workoutId, bench)
+        workouts.addSet(benchEntry, 40.0, 10, isWarmup = true)
+        workouts.addSet(benchEntry, 80.0, 8)
+        workouts.addSet(benchEntry, 80.0, 8)
+        workouts.addExercise(workoutId, stretch)
+        workouts.addSet(workouts.observeWorkout(workoutId).first()!!.exercises[1].id, 0.0, 30, isWarmup = true)
+
+        val routineId = routines.createRoutineFromWorkout(workoutId, " Push ")!!
+
+        val routine = routines.observeRoutine(routineId).first()!!
+        assertEquals("Push", routine.name)
+        assertEquals(listOf("Bench", "Stretch"), routine.exercises.map { it.exercise.name })
+        assertEquals(listOf(2, null), routine.exercises.map { it.targetSets })
+        assertNull(routines.createRoutineFromWorkout(999_999L, "Ghost"))
+    }
+
+    @Test
+    fun startingFromARoutineCopiesItsExercises() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val row = exercises.createCustomExercise("Row", MuscleGroup.BACK, Equipment.BARBELL)
+        val routineId = routines.createRoutine("Upper", listOf(row to 3, bench to 3))
+
+        val workoutId = workouts.startWorkoutFromRoutine(routineId, today)
+
+        val workout = workouts.observeWorkout(workoutId).first()!!
+        assertEquals(routineId, workout.routineId)
+        assertEquals(listOf("Row", "Bench"), workout.exercises.map { it.exercise.name })
+    }
+
+    @Test
+    fun deletingAWorkoutRemovesItFromHistory() = runTest {
+        val workoutId = workouts.startWorkout(today)
+        assertEquals(listOf(today), workouts.observeWorkoutDates().first())
+
+        workouts.deleteWorkout(workoutId)
+
+        assertNull(workouts.observeWorkout(workoutId).first())
+        assertTrue(workouts.observeWorkoutDates().first().isEmpty())
+        assertTrue(workouts.observeWorkoutsBetween(today, today).first().isEmpty())
+    }
+}

@@ -1,0 +1,53 @@
+package com.liftlog.app.domain.repository
+
+import com.liftlog.app.domain.model.Workout
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+interface WorkoutRepository {
+    fun observeWorkout(id: Long): Flow<Workout?>
+
+    /** The in-progress (not finished) workout, if there is one. */
+    fun observeActiveWorkout(): Flow<Workout?>
+
+    /** Workouts on dates from [start] to [end], both inclusive, newest first. */
+    fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>>
+
+    /** Every date that has at least one workout, ascending. Used to mark the calendar. */
+    fun observeWorkoutDates(): Flow<List<LocalDate>>
+
+    suspend fun startWorkout(date: LocalDate, name: String? = null): Long
+
+    /** Starts a workout containing the routine's exercises (without sets). */
+    suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long
+
+    suspend fun finishWorkout(id: Long)
+
+    /** Reopens a finished workout so it can be edited as in-progress. */
+    suspend fun reopenWorkout(id: Long)
+
+    suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate)
+
+    suspend fun deleteWorkout(id: Long)
+
+    suspend fun addExercise(workoutId: Long, exerciseId: Long): Long
+
+    suspend fun removeExercise(workoutExerciseId: Long)
+
+    suspend fun addSet(
+        workoutExerciseId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean = false,
+        note: String? = null,
+    ): Long
+
+    suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?)
+
+    suspend fun setSetCompleted(setId: Long, completed: Boolean)
+
+    /** Copies a set to the end of its exercise. Returns the new set id, or null if [setId] no longer exists. */
+    suspend fun duplicateSet(setId: Long): Long?
+
+    suspend fun deleteSet(setId: Long)
+}

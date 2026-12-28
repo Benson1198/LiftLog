@@ -3,8 +3,9 @@
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
-- **Phase:** Milestone 1 (setup and theme) done. Plan approved on 2026-12-27.
-- **Next action:** Milestone 2: Room database (entities, DAOs, in-memory DAO tests), repositories, exercise seed data.
+- **Phase:** Milestones 1 and 2 done. Plan approved on 2026-12-27.
+- **Next action:** Milestone 3: exercise library UI (list grouped by muscle group, search, filters, add/edit/delete custom exercise).
+- **Open decision:** dynamic color (Android 12+) overrides the new neutral charcoal look from the reference image. Waiting for the user to choose (see Decisions).
 - **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
 - **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
 - **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
@@ -26,7 +27,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 
 - [x] 0. Plan presented and approved
 - [x] 1. Project setup and theme (light, dark, system override, dynamic color)
-- [ ] 2. Database and repositories (Room, Hilt)
+- [x] 2. Database and repositories (Room, Hilt)
 - [ ] 3. Exercise library
 - [ ] 4. Workout logging
 - [ ] 5. History
@@ -41,7 +42,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 
 ## Versions in use (checked 2026-12-27)
 - Gradle 9.9.4 (wrapper), AGP 9.5.3 (built-in Kotlin, no `kotlin-android` plugin), Kotlin 2.4.21, KSP 2.3.16
-- Hilt 2.61, Compose BOM 2026.12.00, Navigation 2.10.2, DataStore 1.3.0, Lifecycle 2.11.1
+- Hilt 2.61, Compose BOM 2026.12.00, Navigation 2.10.2, DataStore 1.3.0, Lifecycle 2.11.1, Room 2.8.5
 - compileSdk 37.1 (required by Compose 1.13; AGP auto-downloaded the platform), targetSdk 37, minSdk 26
 - Kotlin 2.5.0 does NOT work yet: Hilt 2.61 fails on Kotlin 2.5 metadata. Stay on 2.4.x until Hilt supports it.
 - Build from terminal: `$env:JAVA_HOME="C:\jdk21.0.11_10"; .\gradlew.bat assembleDebug test`. `local.properties` (gitignored) holds `sdk.dir`.
@@ -50,6 +51,10 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - Plan approved as presented (package `com.liftlog.app`, single `:app` module, weights stored in kg, warm-ups excluded from PRs and charts, Epley 1RM, +/- step 2.5 kg / 5 lb).
 - Decorative icons (empty states, nav icons next to text labels) use `contentDescription = null`; the adjacent text is the accessible name.
 - `allowBackup=false` so no cloud auto-backup; backup is the user-driven SAF export only.
+- **Design reference (user image, 2026-12-28):** dark charcoal screen, outlined rounded cards, large rounded number fields for KG/REPS, green circular check for a completed set, amber accent for warm-up sets and the "NEW PR" chip, blue circular countdown ring for the rest timer, small uppercase gray labels ("ACTIVE WORKOUT", "SET", "KG", "REPS", "REST"), outlined "Add set" and "Skip" buttons. Fallback palette and `MaterialTheme.extendedColors` (success, warmup, personalRecord) implement this. Use these, never hardcoded colors.
+- **Dynamic color:** per the original spec it is used on Android 12+, which replaces the charcoal/blue/amber look with wallpaper colors (`extendedColors` stay fixed). Needs the user's decision: keep as is, make it opt-in in Settings, or drop it.
+- Database: schema v1 (see `app/schemas/`). Weights in kg, dates as epoch days, `Workout.name` added for titles like "Push day", sets are "done" when `completedAt` is set. Preloaded exercises (~100) are inserted in a Room `onCreate` callback and cannot be edited or deleted; custom ones can.
+- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (27 tests). JVM tests: `.\gradlew.bat test` (7 tests).
 
 ## Open questions
 - (none yet)
@@ -57,3 +62,4 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 ## Log
 - 2026-12-27: Environment checked, git repo created, `CLAUDE.md` and `.gitignore` committed and pushed.
 - 2026-12-27: M1 done. Gradle project, version catalog, Hilt, DataStore theme setting (System/Light/Dark), M3 light/dark + dynamic color, bottom-nav shell with empty states, Settings theme picker. `assembleDebug` and `test` pass (3 tests). Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
+- 2026-12-28: M2 done. Room schema v1 (exercise, workout, workout_exercise, workout_set, routine, routine_exercise, body_weight, personal_record), DAOs, seed of ~100 exercises, domain models, repositories (exercise, workout, routine, body weight, settings) wired with Hilt, theme restyled to the reference image. `assembleDebug` and `test` pass (7), `connectedDebugAndroidTest` passes (27) on the API 37 emulator.
