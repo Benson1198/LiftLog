@@ -192,6 +192,18 @@ class WorkoutDaoTest {
         assertEquals(listOf(third, second, first), ids)
     }
 
+    /** Adds a set and ticks it as done, the way a user does after finishing it. */
+    private suspend fun doneSet(
+        entryId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean = false,
+    ) {
+        val dao = db.workoutDao()
+        val id = dao.addSetAtEnd(entryId, weightKg, reps, isWarmup = isWarmup, note = null)
+        dao.setCompletedAt(id, 5_000L)
+    }
+
     @Test
     fun summariesCountWorkingSetsAndVolumeForFinishedWorkoutsNewestFirst() = runTest {
         val dao = db.workoutDao()
@@ -201,10 +213,11 @@ class WorkoutDaoTest {
 
         val benchEntry = dao.addExerciseAtEnd(newer, benchId)
         dao.addExerciseAtEnd(newer, squatId)
-        dao.addSetAtEnd(benchEntry, 40.0, 10, isWarmup = true, note = null) // warm-up: ignored
-        dao.addSetAtEnd(benchEntry, 80.0, 8, isWarmup = false, note = null) // 640
-        dao.addSetAtEnd(benchEntry, 82.5, 6, isWarmup = false, note = null) // 495
-        dao.addSetAtEnd(benchEntry, 90.0, 0, isWarmup = false, note = null) // empty set: ignored
+        doneSet(benchEntry, 40.0, 10, isWarmup = true) // warm-up: ignored
+        doneSet(benchEntry, 80.0, 8) // 640
+        doneSet(benchEntry, 82.5, 6) // 495
+        doneSet(benchEntry, 90.0, 0) // empty set: ignored
+        dao.addSetAtEnd(benchEntry, 100.0, 5, isWarmup = false, note = null) // never ticked: ignored
 
         val rows = dao.observeFinishedSummaries().first()
 
@@ -233,12 +246,13 @@ class WorkoutDaoTest {
         val benchLater = dao.addExerciseAtEnd(later, benchId)
         val benchEarlier = dao.addExerciseAtEnd(earlier, benchId)
         val squatEntry = dao.addExerciseAtEnd(later, squatId)
-        dao.addSetAtEnd(benchLater, 85.0, 5, isWarmup = false, note = null)
-        dao.addSetAtEnd(benchLater, 40.0, 10, isWarmup = true, note = null) // warm-up
-        dao.addSetAtEnd(benchLater, 90.0, 0, isWarmup = false, note = null) // no reps
-        dao.addSetAtEnd(benchLater, 0.0, 12, isWarmup = false, note = null) // no weight
-        dao.addSetAtEnd(benchEarlier, 80.0, 8, isWarmup = false, note = null)
-        dao.addSetAtEnd(squatEntry, 120.0, 5, isWarmup = false, note = null) // other exercise
+        doneSet(benchLater, 85.0, 5)
+        doneSet(benchLater, 40.0, 10, isWarmup = true) // warm-up
+        doneSet(benchLater, 90.0, 0) // no reps
+        doneSet(benchLater, 0.0, 12) // no weight
+        dao.addSetAtEnd(benchLater, 95.0, 3, isWarmup = false, note = null) // never ticked
+        doneSet(benchEarlier, 80.0, 8)
+        doneSet(squatEntry, 120.0, 5) // other exercise
 
         val points = progress.observeSetPoints(benchId).first()
 
@@ -257,15 +271,40 @@ class WorkoutDaoTest {
 
         val old = dao.insertWorkout(workout(date = LocalDate.of(2026, 11, 1)))
         val recent = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 15)))
-        dao.addSetAtEnd(dao.addExerciseAtEnd(old, benchId), 80.0, 5, isWarmup = false, note = null)
-        dao.addSetAtEnd(dao.addExerciseAtEnd(old, curlId), 20.0, 10, isWarmup = false, note = null)
-        dao.addSetAtEnd(dao.addExerciseAtEnd(recent, curlId), 22.5, 10, isWarmup = false, note = null)
-        dao.addSetAtEnd(dao.addExerciseAtEnd(recent, warmupOnlyId), 20.0, 10, isWarmup = true, note = null)
+        doneSet(dao.addExerciseAtEnd(old, benchId), 80.0, 5)
+        doneSet(dao.addExerciseAtEnd(old, curlId), 20.0, 10)
+        doneSet(dao.addExerciseAtEnd(recent, curlId), 22.5, 10)
+        doneSet(dao.addExerciseAtEnd(recent, warmupOnlyId), 20.0, 10, isWarmup = true)
         dao.addExerciseAtEnd(recent, unusedId) // exercise with no sets
 
         val names = progress.observeExercisesWithHistory().first().map { it.name }
 
         assertEquals(listOf("Curl", "Bench"), names)
+    }
+
+    @Test
+    fun setsThatWereNeverTickedDoNotCountAndUntickingRemovesThem() = runTest {
+        val dao = db.workoutDao()
+        val progress = db.progressDao()
+        val id = dao.insertWorkout(workout(endedAt = 9_000L))
+        val entry = dao.addExerciseAtEnd(id, benchId)
+        val set = dao.addSetAtEnd(entry, 80.0, 8, isWarmup = false, note = null)
+
+        // Typed but never ticked: not in History totals, not on the chart, exercise not listed.
+        assertEquals(0, dao.observeFinishedSummaries().first().single().setCount)
+        assertEquals(0.0, dao.observeFinishedSummaries().first().single().volumeKg, 0.0)
+        assertTrue(progress.observeSetPoints(benchId).first().isEmpty())
+        assertTrue(progress.observeExercisesWithHistory().first().isEmpty())
+
+        dao.setCompletedAt(set, 5_000L)
+        assertEquals(1, dao.observeFinishedSummaries().first().single().setCount)
+        assertEquals(640.0, dao.observeFinishedSummaries().first().single().volumeKg, 1e-9)
+        assertEquals(1, progress.observeSetPoints(benchId).first().size)
+        assertEquals(listOf("Bench"), progress.observeExercisesWithHistory().first().map { it.name })
+
+        dao.setCompletedAt(set, null)
+        assertEquals(0, dao.observeFinishedSummaries().first().single().setCount)
+        assertTrue(progress.observeSetPoints(benchId).first().isEmpty())
     }
 
     @Test

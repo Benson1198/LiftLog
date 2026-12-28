@@ -96,7 +96,7 @@ class WorkoutsViewModelTest {
     }
 
     @Test
-    fun `the active card counts working sets with reps like History does`() {
+    fun `the active card counts ticked working sets with reps like History does`() {
         val exercise = Exercise(1, "Bench", MuscleGroup.CHEST, Equipment.BARBELL)
         val workout = Workout(
             id = 1,
@@ -112,10 +112,11 @@ class WorkoutsViewModelTest {
                     exercise = exercise,
                     position = 0,
                     sets = listOf(
-                        WorkoutSet(1, 0, 40.0, 10, isWarmup = true),
-                        WorkoutSet(2, 1, 80.0, 8),
-                        WorkoutSet(3, 2, 80.0, 0), // empty, not counted
-                        WorkoutSet(4, 3, 82.5, 6),
+                        WorkoutSet(1, 0, 40.0, 10, isWarmup = true, completedAt = 1L), // warm-up, not counted
+                        WorkoutSet(2, 1, 80.0, 8, completedAt = 1L),
+                        WorkoutSet(3, 2, 80.0, 0, completedAt = 1L), // empty, not counted
+                        WorkoutSet(4, 3, 82.5, 6, completedAt = 1L),
+                        WorkoutSet(5, 4, 82.5, 6), // typed but never ticked, not counted
                     ),
                 ),
                 WorkoutExercise(id = 2, exercise = exercise, position = 1, sets = emptyList()),

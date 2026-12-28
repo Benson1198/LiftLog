@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.Flow
 interface ProgressDao {
 
     /**
-     * Working sets (no warm-ups, at least one rep and some weight) logged for [exerciseId],
-     * oldest first. Sets from a workout still in progress are included.
+     * Working sets (no warm-ups, at least one rep and some weight) ticked as done for
+     * [exerciseId], oldest first. Sets from a workout still in progress are included once ticked.
      */
     @Query(
         """
@@ -20,6 +20,7 @@ interface ProgressDao {
         INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
         INNER JOIN workout w ON w.id = we.workoutId
         WHERE we.exerciseId = :exerciseId AND s.isWarmup = 0 AND s.reps > 0 AND s.weightKg > 0
+            AND s.completedAt IS NOT NULL
         ORDER BY w.date, s.id
         """,
     )
@@ -34,7 +35,7 @@ interface ProgressDao {
             FROM workout_set s
             INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
             INNER JOIN workout w ON w.id = we.workoutId
-            WHERE s.isWarmup = 0 AND s.reps > 0 AND s.weightKg > 0
+            WHERE s.isWarmup = 0 AND s.reps > 0 AND s.weightKg > 0 AND s.completedAt IS NOT NULL
             GROUP BY we.exerciseId
         ) recent ON recent.exerciseId = e.id
         ORDER BY recent.lastDate DESC, e.name COLLATE NOCASE

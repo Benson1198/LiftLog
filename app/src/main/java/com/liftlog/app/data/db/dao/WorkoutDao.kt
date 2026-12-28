@@ -76,7 +76,8 @@ abstract class WorkoutDao {
 
     /**
      * Finished workouts, newest first, with counts and volume worked out in SQL so the history
-     * does not have to load every set. Warm-ups and sets with 0 reps are ignored.
+     * does not have to load every set. Only sets ticked as done count; warm-ups and sets with 0 reps
+     * are ignored.
      */
     @Query(
         """
@@ -84,10 +85,12 @@ abstract class WorkoutDao {
             (SELECT COUNT(*) FROM workout_exercise we WHERE we.workoutId = w.id) AS exerciseCount,
             (SELECT COUNT(*) FROM workout_set s
                 INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
-                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0) AS setCount,
+                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0
+                    AND s.completedAt IS NOT NULL) AS setCount,
             (SELECT COALESCE(SUM(s.weightKg * s.reps), 0.0) FROM workout_set s
                 INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
-                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0) AS volumeKg
+                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0
+                    AND s.completedAt IS NOT NULL) AS volumeKg
         FROM workout w
         WHERE w.endedAt IS NOT NULL
         ORDER BY w.date DESC, w.startedAt DESC

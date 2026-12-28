@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /**
  * A finished workout reduced to what the history lists show. Counts and volume cover
- * working sets only (warm-ups and empty 0-rep sets are left out).
+ * working sets ticked as done only (warm-ups, 0-rep sets and sets never ticked are left out).
  */
 data class WorkoutSummary(
     val id: Long,
