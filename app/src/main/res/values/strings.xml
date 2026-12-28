@@ -13,7 +13,7 @@
     <string name="workouts_empty_title">No workouts yet</string>
     <string name="workouts_empty_body">Tap Start workout to log your first session.</string>
     <string name="history_empty_title">No history yet</string>
-    <string name="history_empty_body">Completed workouts appear here in a calendar and a list.</string>
+    <string name="history_empty_body">Finished workouts appear here in a calendar and a list.</string>
     <string name="progress_empty_title">Nothing to chart yet</string>
     <string name="progress_empty_body">Log a few workouts and your strength progress will be charted here.</string>
     <string name="body_empty_title">No body weight entries</string>
@@ -31,6 +31,24 @@
         <item quantity="other">%d sets</item>
     </plurals>
 
+    <!-- History -->
+    <string name="history_mode_calendar">Calendar</string>
+    <string name="history_mode_list">List</string>
+    <string name="history_previous_month">Previous month</string>
+    <string name="history_next_month">Next month</string>
+    <string name="history_go_to_today">Go to today</string>
+    <string name="history_select_a_day">Select a day</string>
+    <string name="history_no_workouts_on_day">No workouts on this day.</string>
+    <string name="history_open">Open</string>
+    <string name="history_card_more">More options for %1$s</string>
+    <string name="history_volume">%1$s %2$s</string>
+    <string name="history_duration_minutes">%1$d min</string>
+    <string name="history_duration_hours_minutes">%1$d h %2$d min</string>
+    <plurals name="history_day_with_workouts_cd">
+        <item quantity="one">%1$s, %2$d workout</item>
+        <item quantity="other">%1$s, %2$d workouts</item>
+    </plurals>
+
     <!-- Active workout -->
     <string name="workout_label_active">Active workout</string>
     <string name="workout_label_finished">Workout</string>
@@ -45,6 +63,8 @@
     <string name="workout_change_date">Change date</string>
     <string name="workout_date_today">Today</string>
     <string name="workout_discard">Discard workout</string>
+    <string name="workout_delete">Delete workout</string>
+    <string name="workout_delete_title">Delete workout?</string>
     <string name="workout_discard_title">Discard workout?</string>
     <string name="workout_discard_message">This workout and everything you logged in it will be permanently deleted.</string>
     <string name="workout_empty_title">Add your first exercise</string>

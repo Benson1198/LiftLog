@@ -55,7 +55,9 @@ fun LiftLogNavHost(
                 onOpenWorkout = { workoutId -> navController.navigate(Routes.workout(workoutId)) },
             )
         }
-        composable(TopLevelDestination.HISTORY.route) { HistoryScreen() }
+        composable(TopLevelDestination.HISTORY.route) {
+            HistoryScreen(onOpenWorkout = { workoutId -> navController.navigate(Routes.workout(workoutId)) })
+        }
         composable(TopLevelDestination.PROGRESS.route) { ProgressScreen() }
         composable(TopLevelDestination.BODY.route) { BodyScreen() }
         composable(TopLevelDestination.SETTINGS.route) { SettingsScreen() }

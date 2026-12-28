@@ -9,6 +9,7 @@ import com.liftlog.app.data.db.entity.RoutineExerciseEntity
 import com.liftlog.app.data.db.entity.WorkoutEntity
 import com.liftlog.app.data.db.entity.WorkoutExerciseEntity
 import com.liftlog.app.data.db.entity.WorkoutSetEntity
+import com.liftlog.app.data.db.relation.WorkoutSummaryRow
 import com.liftlog.app.data.db.relation.WorkoutWithDetails
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +60,27 @@ abstract class WorkoutDao {
 
     @Query("SELECT DISTINCT date FROM workout ORDER BY date")
     abstract fun observeWorkoutDates(): Flow<List<LocalDate>>
+
+    /**
+     * Finished workouts, newest first, with counts and volume worked out in SQL so the history
+     * does not have to load every set. Warm-ups and sets with 0 reps are ignored.
+     */
+    @Query(
+        """
+        SELECT w.id AS id, w.date AS date, w.name AS name, w.startedAt AS startedAt, w.endedAt AS endedAt,
+            (SELECT COUNT(*) FROM workout_exercise we WHERE we.workoutId = w.id) AS exerciseCount,
+            (SELECT COUNT(*) FROM workout_set s
+                INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
+                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0) AS setCount,
+            (SELECT COALESCE(SUM(s.weightKg * s.reps), 0.0) FROM workout_set s
+                INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
+                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0) AS volumeKg
+        FROM workout w
+        WHERE w.endedAt IS NOT NULL
+        ORDER BY w.date DESC, w.startedAt DESC
+        """,
+    )
+    abstract fun observeFinishedSummaries(): Flow<List<WorkoutSummaryRow>>
 
     // --- Exercises within a workout ---------------------------------------------------------
 

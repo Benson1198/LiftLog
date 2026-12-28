@@ -5,6 +5,7 @@ import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.entity.WorkoutEntity
 import com.liftlog.app.data.mapper.toDomain
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
 import java.time.LocalDate
 import javax.inject.Inject
@@ -27,6 +28,9 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>> =
         workoutDao.observeWorkoutsBetween(start, end).map { list -> list.map { it.toDomain() } }
+
+    override fun observeWorkoutSummaries(): Flow<List<WorkoutSummary>> =
+        workoutDao.observeFinishedSummaries().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeWorkoutDates(): Flow<List<LocalDate>> = workoutDao.observeWorkoutDates()
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.ui.components.OutlinedSurfaceCard
 import com.liftlog.app.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

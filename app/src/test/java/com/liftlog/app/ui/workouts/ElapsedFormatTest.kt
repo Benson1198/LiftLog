@@ -26,6 +26,15 @@ class ElapsedFormatTest {
     }
 
     @Test
+    fun `duration minutes round down and never go negative`() {
+        assertEquals(0L, durationMinutes(59_999))
+        assertEquals(1L, durationMinutes(60_000))
+        assertEquals(52L, durationMinutes(52 * 60_000L + 59_000))
+        assertEquals(125L, durationMinutes(125 * 60_000L))
+        assertEquals(0L, durationMinutes(-1))
+    }
+
+    @Test
     fun `partial seconds are dropped`() {
         assertEquals("00:01", formatElapsed(1_999))
     }

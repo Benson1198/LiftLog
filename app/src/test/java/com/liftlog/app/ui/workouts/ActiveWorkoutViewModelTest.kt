@@ -1,18 +1,18 @@
-package com.liftlog.app.ui.workouts
+﻿package com.liftlog.app.ui.workouts
 
 import androidx.lifecycle.SavedStateHandle
-import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
-import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.domain.model.WorkoutSet
-import com.liftlog.app.domain.repository.SettingsRepository
+import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
+import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.FakeSettingsRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,20 +37,6 @@ import org.junit.Test
 
 private const val WORKOUT_ID = 1L
 
-private class FakeClock(var now: Long = 10_000L) : Clock {
-    override fun nowMillis(): Long = now
-}
-
-private class FakeSettings(initialUnit: WeightUnit = WeightUnit.KG) : SettingsRepository {
-    val unit = MutableStateFlow(initialUnit)
-    override val themeMode: Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
-    override val dynamicColor: Flow<Boolean> = MutableStateFlow(false)
-    override val weightUnit: Flow<WeightUnit> = unit
-    override suspend fun setThemeMode(mode: ThemeMode) = Unit
-    override suspend fun setDynamicColor(enabled: Boolean) = Unit
-    override suspend fun setWeightUnit(unit: WeightUnit) { this.unit.value = unit }
-}
-
 /** One in-memory workout; just enough behavior for the ViewModel tests. */
 private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     val workout = MutableStateFlow(initial)
@@ -61,6 +47,7 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     override fun observeWorkout(id: Long): Flow<Workout?> = workout
     override fun observeActiveWorkout(): Flow<Workout?> = workout
     override fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>> = emptyFlow()
+    override fun observeWorkoutSummaries(): Flow<List<WorkoutSummary>> = emptyFlow()
     override fun observeWorkoutDates(): Flow<List<LocalDate>> = emptyFlow()
     override suspend fun startWorkout(date: LocalDate, name: String?): Long = WORKOUT_ID
     override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long = WORKOUT_ID
@@ -161,7 +148,7 @@ class ActiveWorkoutViewModelTest {
     )
 
     private lateinit var repository: FakeWorkoutRepository
-    private lateinit var settings: FakeSettings
+    private lateinit var settings: FakeSettingsRepository
     private lateinit var clock: FakeClock
     private lateinit var savedState: SavedStateHandle
     private lateinit var viewModel: ActiveWorkoutViewModel
@@ -170,7 +157,7 @@ class ActiveWorkoutViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         repository = FakeWorkoutRepository(emptyWorkout)
-        settings = FakeSettings()
+        settings = FakeSettingsRepository()
         clock = FakeClock()
         savedState = SavedStateHandle(mapOf(ActiveWorkoutViewModel.ARG_WORKOUT_ID to WORKOUT_ID))
         viewModel = ActiveWorkoutViewModel(savedState, repository, settings, clock)
@@ -410,3 +397,4 @@ class ActiveWorkoutViewModelTest {
         assertEquals(3_500L, viewModel.elapsedMillis.value)
     }
 }
+

@@ -141,6 +141,7 @@ private fun ActiveWorkoutContent(
                         }
                     }
                     WorkoutMenu(
+                        isFinished = workout.isFinished,
                         onRename = { dialog = WorkoutDialog.Rename },
                         onChangeDate = { dialog = WorkoutDialog.Date },
                         onDiscard = { dialog = WorkoutDialog.Discard },
@@ -229,6 +230,7 @@ private fun EmptyWorkoutHint() {
 
 @Composable
 private fun WorkoutMenu(
+    isFinished: Boolean,
     onRename: () -> Unit,
     onChangeDate: () -> Unit,
     onDiscard: () -> Unit,
@@ -257,7 +259,12 @@ private fun WorkoutMenu(
                 },
             )
             DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.workout_discard), color = MaterialTheme.colorScheme.error) },
+                text = {
+                    Text(
+                        text = stringResource(if (isFinished) R.string.workout_delete else R.string.workout_discard),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                },
                 onClick = {
                     expanded = false
                     onDiscard()
@@ -314,7 +321,7 @@ private fun WorkoutDialogs(
             }
         }
         WorkoutDialog.Discard -> ConfirmDialog(
-            title = stringResource(R.string.workout_discard_title),
+            title = stringResource(if (workout.isFinished) R.string.workout_delete_title else R.string.workout_discard_title),
             message = stringResource(R.string.workout_discard_message),
             confirmLabel = stringResource(R.string.action_delete),
             onConfirm = {

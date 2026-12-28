@@ -1,6 +1,7 @@
 package com.liftlog.app.domain.repository
 
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSummary
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -12,6 +13,9 @@ interface WorkoutRepository {
 
     /** Workouts on dates from [start] to [end], both inclusive, newest first. */
     fun observeWorkoutsBetween(start: LocalDate, end: LocalDate): Flow<List<Workout>>
+
+    /** Finished workouts, newest first, reduced to what the history shows. */
+    fun observeWorkoutSummaries(): Flow<List<WorkoutSummary>>
 
     /** Every date that has at least one workout, ascending. Used to mark the calendar. */
     fun observeWorkoutDates(): Flow<List<LocalDate>>

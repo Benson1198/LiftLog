@@ -193,6 +193,50 @@ class WorkoutDaoTest {
     }
 
     @Test
+    fun summariesCountWorkingSetsAndVolumeForFinishedWorkoutsNewestFirst() = runTest {
+        val dao = db.workoutDao()
+        val older = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 1), startedAt = 1_000L, endedAt = 61_000L))
+        val newer = dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 2), startedAt = 2_000L, endedAt = 3_602_000L))
+        dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 3), startedAt = 3_000L)) // still in progress
+
+        val benchEntry = dao.addExerciseAtEnd(newer, benchId)
+        dao.addExerciseAtEnd(newer, squatId)
+        dao.addSetAtEnd(benchEntry, 40.0, 10, isWarmup = true, note = null) // warm-up: ignored
+        dao.addSetAtEnd(benchEntry, 80.0, 8, isWarmup = false, note = null) // 640
+        dao.addSetAtEnd(benchEntry, 82.5, 6, isWarmup = false, note = null) // 495
+        dao.addSetAtEnd(benchEntry, 90.0, 0, isWarmup = false, note = null) // empty set: ignored
+
+        val rows = dao.observeFinishedSummaries().first()
+
+        assertEquals(listOf(newer, older), rows.map { it.id })
+        val summary = rows.first()
+        assertEquals(LocalDate.of(2026, 12, 2), summary.date)
+        assertEquals("Push day", summary.name)
+        assertEquals(2, summary.exerciseCount)
+        assertEquals(2, summary.setCount)
+        assertEquals(1135.0, summary.volumeKg, 1e-9)
+        assertEquals(3_600_000L, summary.endedAt - summary.startedAt)
+
+        val empty = rows.last()
+        assertEquals(0, empty.exerciseCount)
+        assertEquals(0, empty.setCount)
+        assertEquals(0.0, empty.volumeKg, 0.0)
+    }
+
+    @Test
+    fun summariesUpdateWhenAWorkoutIsFinishedOrDeleted() = runTest {
+        val dao = db.workoutDao()
+        val id = dao.insertWorkout(workout())
+        assertTrue(dao.observeFinishedSummaries().first().isEmpty())
+
+        dao.setEndedAt(id, 9_000L)
+        assertEquals(listOf(id), dao.observeFinishedSummaries().first().map { it.id })
+
+        dao.deleteWorkout(id)
+        assertTrue(dao.observeFinishedSummaries().first().isEmpty())
+    }
+
+    @Test
     fun workoutDatesAreDistinctAndAscending() = runTest {
         val dao = db.workoutDao()
         dao.insertWorkout(workout(date = LocalDate.of(2026, 12, 20)))

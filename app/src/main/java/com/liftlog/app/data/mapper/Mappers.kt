@@ -6,6 +6,7 @@ import com.liftlog.app.data.db.entity.WorkoutSetEntity
 import com.liftlog.app.data.db.relation.RoutineExerciseWithExercise
 import com.liftlog.app.data.db.relation.RoutineWithExercises
 import com.liftlog.app.data.db.relation.WorkoutExerciseWithDetails
+import com.liftlog.app.data.db.relation.WorkoutSummaryRow
 import com.liftlog.app.data.db.relation.WorkoutWithDetails
 import com.liftlog.app.domain.model.BodyWeightEntry
 import com.liftlog.app.domain.model.Exercise
@@ -14,6 +15,7 @@ import com.liftlog.app.domain.model.RoutineExercise
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.domain.model.WorkoutSummary
 
 fun ExerciseEntity.toDomain() = Exercise(
     id = id,
@@ -70,6 +72,17 @@ fun RoutineWithExercises.toDomain() = Routine(
     id = routine.id,
     name = routine.name,
     exercises = exercises.sortedBy { it.routineExercise.position }.map { it.toDomain() },
+)
+
+fun WorkoutSummaryRow.toDomain() = WorkoutSummary(
+    id = id,
+    date = date,
+    name = name,
+    startedAt = startedAt,
+    endedAt = endedAt,
+    exerciseCount = exerciseCount,
+    setCount = setCount,
+    volumeKg = volumeKg,
 )
 
 fun BodyWeightEntity.toDomain() = BodyWeightEntry(id = id, date = date, weightKg = weightKg)
