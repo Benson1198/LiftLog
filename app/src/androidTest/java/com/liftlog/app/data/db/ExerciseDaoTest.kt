@@ -72,15 +72,29 @@ class ExerciseDaoTest {
     }
 
     @Test
-    fun countByNameIsCaseInsensitiveAndCanExcludeOneRow() = runTest {
+    fun idsAndNamesListsEveryExercise() = runTest {
         db = createEmptyInMemoryDatabase()
         val dao = db.exerciseDao()
-        val id = dao.insert(exerciseEntity("Bench Press"))
+        val first = dao.insert(exerciseEntity("Bench Press"))
+        val second = dao.insert(exerciseEntity("Étirement"))
 
-        assertEquals(1, dao.countByName("bench press", excludeId = -1))
-        assertEquals(1, dao.countByName("BENCH PRESS", excludeId = -1))
-        assertEquals("Excluding itself finds nothing", 0, dao.countByName("Bench Press", excludeId = id))
-        assertEquals(0, dao.countByName("Squat", excludeId = -1))
+        val rows = dao.getIdsAndNames()
+
+        assertEquals(setOf(first to "Bench Press", second to "Étirement"), rows.map { it.id to it.name }.toSet())
+    }
+
+    @Test
+    fun likeEscapeMakesWildcardsMatchThemselves() = runTest {
+        db = createEmptyInMemoryDatabase()
+        val dao = db.exerciseDao()
+        dao.insertAll(listOf(exerciseEntity("100% Effort"), exerciseEntity("Leg_Press"), exerciseEntity("Leg Press"), exerciseEntity("Back\\Slash")))
+
+        // The caller escapes %, _ and \ with a backslash.
+        assertEquals(listOf("100% Effort"), dao.observeFiltered("100\\%", null, null).first().map { it.name })
+        assertEquals(listOf("Leg_Press"), dao.observeFiltered("g\\_P", null, null).first().map { it.name })
+        assertEquals(listOf("Back\\Slash"), dao.observeFiltered("k\\\\S", null, null).first().map { it.name })
+        // An unescaped _ would be a wildcard and match both Leg_Press and Legs Press.
+        assertEquals(2, dao.observeFiltered("g_P", null, null).first().size)
     }
 
     @Test

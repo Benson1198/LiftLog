@@ -259,12 +259,35 @@ class ActiveWorkoutViewModelTest {
         collectAll()
         val id = repository.addSet(benchEntryId, 80.0, 8)
 
-        viewModel.onSetValuesChange(id, "abc", "8")
-        viewModel.onSetValuesChange(id, "80", "-3")
-        viewModel.onSetValuesChange(id, "80", "x")
+        viewModel.onSetValuesChange(id, "abc", "x")
+        viewModel.onSetValuesChange(id, "-1", "-3")
+        viewModel.onSetValuesChange(id, "1e300", "99999999999")
 
         assertEquals(80.0, sets().single().weightKg, 0.0)
         assertEquals(8, sets().single().reps)
+    }
+
+    @Test
+    fun `one invalid field does not stop the other from being saved`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onSetValuesChange(id, "85", "99999999999")
+        assertEquals(85.0, sets().single().weightKg, 1e-9)
+        assertEquals(8, sets().single().reps)
+
+        viewModel.onSetValuesChange(id, "abc", "6")
+        assertEquals(85.0, sets().single().weightKg, 1e-9)
+        assertEquals(6, sets().single().reps)
+    }
+
+    @Test
+    fun `a value for a set that no longer exists is ignored`() = runTest {
+        collectAll()
+
+        viewModel.onSetValuesChange(999_999L, "80", "8")
+
+        assertTrue(sets().isEmpty())
     }
 
     @Test
@@ -367,6 +390,20 @@ class ActiveWorkoutViewModelTest {
 
         assertTrue(repository.finished)
         assertTrue(done)
+    }
+
+    @Test
+    fun `a second tap on finish or discard is ignored so the screen is only closed once`() = runTest {
+        collectAll()
+        var closed = 0
+
+        viewModel.onFinish { closed++ }
+        viewModel.onFinish { closed++ }
+        viewModel.onDiscard { closed++ }
+
+        assertEquals(1, closed)
+        assertTrue(repository.finished)
+        assertFalse("discard must not run after finish", repository.deleted)
     }
 
     @Test

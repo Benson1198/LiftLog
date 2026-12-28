@@ -8,6 +8,7 @@ import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -73,6 +74,44 @@ class RepositoryTest {
         assertTrue(exercises.nameExists("  zercher squat "))
         assertFalse(exercises.nameExists("zercher squat", excludeId = id))
         assertFalse(exercises.nameExists("Front Squat"))
+    }
+
+    @Test
+    fun nameExistsIgnoresCaseInEveryAlphabet() = runTest {
+        exercises.createCustomExercise("Étirement", MuscleGroup.ABS, Equipment.BODYWEIGHT)
+        exercises.createCustomExercise("Ñandú Curl", MuscleGroup.BICEPS, Equipment.DUMBBELL)
+
+        assertTrue(exercises.nameExists("étirement"))
+        assertTrue(exercises.nameExists("ÉTIREMENT"))
+        assertTrue(exercises.nameExists("ñandú curl"))
+        assertFalse(exercises.nameExists("etirement"))
+    }
+
+    @Test
+    fun searchTreatsPercentAndUnderscoreAsPlainText() = runTest {
+        exercises.createCustomExercise("100% Effort", MuscleGroup.CARDIO, Equipment.OTHER)
+        exercises.createCustomExercise("Leg_Press", MuscleGroup.QUADS, Equipment.MACHINE)
+        exercises.createCustomExercise("Leg Press", MuscleGroup.QUADS, Equipment.MACHINE)
+
+        fun names(query: String) = runBlocking { exercises.observeExercises(ExerciseFilter(query = query)).first().map { it.name } }
+
+        assertEquals(listOf("100% Effort"), names("%"))
+        assertEquals(listOf("Leg_Press"), names("_"))
+        assertEquals(listOf("Leg_Press"), names("g_P"))
+        assertTrue(names("%%%").isEmpty())
+    }
+
+    @Test
+    fun aSecondStartWhileOneIsInProgressReturnsTheSameWorkout() = runTest {
+        val first = workouts.startWorkout(today)
+        val second = workouts.startWorkout(today, name = "Another")
+
+        assertEquals(first, second)
+        assertNull(workouts.observeWorkout(first).first()!!.name)
+
+        workouts.finishWorkout(first)
+        val third = workouts.startWorkout(today)
+        assertTrue("after finishing, a new workout can start", third != first)
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.liftlog.app.data.repository
 
 import com.liftlog.app.data.db.dao.BodyWeightDao
-import com.liftlog.app.data.db.entity.BodyWeightEntity
 import com.liftlog.app.data.mapper.toDomain
 import com.liftlog.app.domain.model.BodyWeightEntry
 import com.liftlog.app.domain.repository.BodyWeightRepository
@@ -19,9 +18,8 @@ class BodyWeightRepositoryImpl @Inject constructor(
     override fun observeEntries(): Flow<List<BodyWeightEntry>> =
         dao.observeAll().map { list -> list.map { it.toDomain() } }
 
-    override suspend fun saveWeight(date: LocalDate, weightKg: Double) {
-        dao.upsert(BodyWeightEntity(date = date, weightKg = weightKg))
-    }
+    override suspend fun saveWeight(date: LocalDate, weightKg: Double, replacingId: Long?) =
+        dao.save(date, weightKg, replacingId)
 
     override suspend fun deleteEntry(id: Long) = dao.delete(id)
 }

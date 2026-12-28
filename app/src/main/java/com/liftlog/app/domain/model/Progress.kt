@@ -20,6 +20,10 @@ enum class ProgressRange(val months: Long?) {
     THREE_MONTHS(3),
     SIX_MONTHS(6),
     ALL(null),
+    ;
+
+    /** First day included when looking back from [today]; null for [ALL] (no limit). */
+    fun startDate(today: LocalDate): LocalDate? = months?.let { today.minusMonths(it) }
 }
 
 /** One logged working set with the date of its workout. Weight is in kilograms. */

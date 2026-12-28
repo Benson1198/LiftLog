@@ -145,11 +145,13 @@ private fun CalendarContent(
     onDelete: (WorkoutSummary) -> Unit,
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = Spacing.Medium, vertical = Spacing.Small),
+        contentPadding = PaddingValues(vertical = Spacing.Small),
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
         item(key = "calendar") {
+            // Almost edge to edge: seven cells must each stay at least 48dp wide, even on a 360dp phone.
             CalendarMonthView(
+                modifier = Modifier.padding(horizontal = Spacing.Small / 2),
                 month = state.month,
                 selectedDate = state.selectedDate,
                 today = state.today,
@@ -169,7 +171,7 @@ private fun CalendarContent(
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.Small),
+                modifier = Modifier.padding(start = Spacing.Medium, end = Spacing.Medium, top = Spacing.Small),
             )
         }
         if (state.selectedDate != null && state.selectedWorkouts.isEmpty()) {
@@ -178,11 +180,13 @@ private fun CalendarContent(
                     text = stringResource(R.string.history_no_workouts_on_day),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.Medium),
                 )
             }
         }
         items(items = state.selectedWorkouts, key = { it.id }) { workout ->
             WorkoutSummaryCard(
+                modifier = Modifier.padding(horizontal = Spacing.Medium),
                 summary = workout,
                 unit = state.unit,
                 showDate = false,

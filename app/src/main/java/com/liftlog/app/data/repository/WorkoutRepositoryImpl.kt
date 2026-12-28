@@ -35,7 +35,7 @@ class WorkoutRepositoryImpl @Inject constructor(
     override fun observeWorkoutDates(): Flow<List<LocalDate>> = workoutDao.observeWorkoutDates()
 
     override suspend fun startWorkout(date: LocalDate, name: String?): Long =
-        workoutDao.insertWorkout(newWorkout(date = date, name = name, routineId = null))
+        workoutDao.insertUnlessActive(newWorkout(date = date, name = name, routineId = null))
 
     override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long {
         val routineExercises = routineDao.getRoutineExercises(routineId)

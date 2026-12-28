@@ -157,11 +157,10 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `saving a new exercise trims the name, creates it and closes the sheet`() = runTest {
         viewModel.onAddClick()
-        viewModel.onEditorNameChange("  Zercher Squat ")
         viewModel.onEditorMuscleGroupSelected(MuscleGroup.QUADS)
         viewModel.onEditorEquipmentSelected(Equipment.BARBELL)
 
-        viewModel.onSaveClick()
+        viewModel.onSaveClick("  Zercher Squat ")
 
         val created = repository.exercises.value.single { it.name == "Zercher Squat" }
         assertTrue(created.isCustom)
@@ -172,9 +171,8 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `a blank name is rejected and the sheet stays open`() = runTest {
         viewModel.onAddClick()
-        viewModel.onEditorNameChange("   ")
 
-        viewModel.onSaveClick()
+        viewModel.onSaveClick("   ")
 
         assertEquals(ExerciseNameError.REQUIRED, viewModel.editor.value!!.nameError)
         assertEquals(4, repository.exercises.value.size)
@@ -183,13 +181,12 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `a duplicate name is rejected ignoring case, and typing clears the error`() = runTest {
         viewModel.onAddClick()
-        viewModel.onEditorNameChange("bench press")
 
-        viewModel.onSaveClick()
+        viewModel.onSaveClick("bench press")
         assertEquals(ExerciseNameError.TAKEN, viewModel.editor.value!!.nameError)
         assertEquals(4, repository.exercises.value.size)
 
-        viewModel.onEditorNameChange("bench press 2")
+        viewModel.onEditorNameEdited()
         assertNull(viewModel.editor.value!!.nameError)
     }
 
@@ -210,7 +207,7 @@ class ExerciseLibraryViewModelTest {
         viewModel.onExerciseClick(mine)
         viewModel.onEditorEquipmentSelected(Equipment.CABLE)
 
-        viewModel.onSaveClick()
+        viewModel.onSaveClick("My Lift")
 
         assertNull(viewModel.editor.value)
         assertEquals(Equipment.CABLE, repository.exercises.value.single { it.id == mine.id }.equipment)
@@ -237,7 +234,6 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `dismissing the sheet discards unsaved edits`() = runTest {
         viewModel.onAddClick()
-        viewModel.onEditorNameChange("Draft")
 
         viewModel.onEditorDismiss()
 

@@ -10,6 +10,9 @@ sealed interface WorkoutsUiState {
 
     data class Active(val workout: Workout) : WorkoutsUiState {
         val exerciseCount: Int get() = workout.exercises.size
-        val setCount: Int get() = workout.exercises.sumOf { it.sets.size }
+
+        /** Working sets with reps, the same rule History uses, so the number does not change when the workout is finished. */
+        val setCount: Int
+            get() = workout.exercises.sumOf { entry -> entry.sets.count { !it.isWarmup && it.reps > 0 } }
     }
 }

@@ -1,9 +1,11 @@
 package com.liftlog.app.ui.workouts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
@@ -56,17 +58,22 @@ fun WorkoutHeaderCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = workout.name ?: stringResource(R.string.workout_default_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                    // The tap target for renaming is at least 48dp tall; the text sits centered in it.
+                    Box(
                         modifier = Modifier
+                            .heightIn(min = Spacing.MinTouchTarget)
                             .clickable(
                                 onClickLabel = stringResource(R.string.workout_rename),
                                 onClick = onRenameClick,
-                            )
-                            .padding(vertical = Spacing.Small / 2),
-                    )
+                            ),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = workout.name ?: stringResource(R.string.workout_default_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
                 val elapsedText = formatElapsed(elapsedMillis.value)
                 val elapsedDescription = stringResource(R.string.workout_elapsed_cd, elapsedText)

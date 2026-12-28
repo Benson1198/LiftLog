@@ -310,6 +310,33 @@ class WorkoutDaoTest {
     }
 
     @Test
+    fun insertUnlessActiveReturnsTheWorkoutAlreadyInProgress() = runTest {
+        val dao = db.workoutDao()
+
+        val first = dao.insertUnlessActive(workout(startedAt = 1_000L))
+        val second = dao.insertUnlessActive(workout(startedAt = 2_000L))
+        assertEquals(first, second)
+        assertEquals(1, dao.observeWorkoutDates().first().size)
+
+        dao.setEndedAt(first, 5_000L)
+        val third = dao.insertUnlessActive(workout(startedAt = 6_000L))
+        assertTrue(third != first)
+    }
+
+    @Test
+    fun createFromRoutineDoesNothingWhileAWorkoutIsInProgress() = runTest {
+        val routineDao = db.routineDao()
+        val routineId = routineDao.createRoutine("Push", listOf(benchId to 3))
+        val dao = db.workoutDao()
+        val active = dao.insertWorkout(workout(startedAt = 1_000L))
+
+        val result = dao.createFromRoutine(workout(startedAt = 2_000L), routineDao.getRoutineExercises(routineId))
+
+        assertEquals(active, result)
+        assertTrue(dao.getWorkout(active)!!.exercises.isEmpty())
+    }
+
+    @Test
     fun createFromRoutineAddsExercisesInRoutineOrder() = runTest {
         val routineDao = db.routineDao()
         val routineId = routineDao.createRoutine("Push", listOf(squatId to 3, benchId to 4))

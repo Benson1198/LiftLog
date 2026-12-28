@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -157,9 +158,14 @@ private fun DayCell(
     }
     val colors = MaterialTheme.colorScheme
 
+    // The whole cell is the touch target (at least 48dp wide and 52dp tall) and carries the
+    // accessibility description; the circle inside is only the visual marker.
     Column(
         modifier = Modifier
+            .fillMaxWidth()
             .height(DAY_CELL_HEIGHT)
+            .clip(RoundedCornerShape(DAY_CELL_CORNER))
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
                 selected = isSelected
@@ -170,15 +176,13 @@ private fun DayCell(
         Box(
             modifier = Modifier
                 .size(DAY_CIRCLE)
-                .clip(CircleShape)
                 .then(
                     when {
                         isSelected -> Modifier.background(colors.primary, CircleShape)
                         isToday -> Modifier.border(1.dp, colors.primary, CircleShape)
                         else -> Modifier
                     },
-                )
-                .clickable(role = Role.Button, onClick = onClick),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -208,4 +212,5 @@ internal fun monthWeeks(month: YearMonth, firstDayOfWeek: DayOfWeek): List<List<
 private const val DAYS_PER_WEEK = 7
 private val DAY_CELL_HEIGHT = 52.dp
 private val DAY_CIRCLE = 40.dp
+private val DAY_CELL_CORNER = 12.dp
 private val DOT_SIZE = 6.dp

@@ -31,6 +31,25 @@
         <item quantity="other">%d sets</item>
     </plurals>
 
+    <!-- Body weight -->
+    <string name="body_log_weight">Log weight</string>
+    <string name="body_stat_latest">Latest</string>
+    <string name="body_stat_change">Change</string>
+    <string name="body_chart_title">Body weight (%1$s)</string>
+    <string name="body_chart_cd">Line chart of body weight with %1$d readings</string>
+    <string name="body_no_data_in_range">No readings in this range. Try a longer one.</string>
+    <string name="body_readings_title">Readings</string>
+    <string name="body_reading_cd">%1$s, %2$s. Tap to edit</string>
+    <string name="body_editor_title_new">Log weight</string>
+    <string name="body_editor_title_edit">Edit reading</string>
+    <string name="body_field_weight">Weight</string>
+    <string name="body_error_invalid_weight">Enter a weight above 0 (up to %1$s)</string>
+    <string name="body_replaces_existing">A reading already exists for this day. Saving will replace it.</string>
+    <string name="body_delete_title">Delete reading?</string>
+    <string name="body_delete_message">The reading for %1$s will be permanently deleted.</string>
+    <string name="body_date_label">Date</string>
+    <string name="value_change_with_unit">%1$s%2$s %3$s</string>
+
     <!-- Progress -->
     <string name="progress_exercise_label">Exercise</string>
     <string name="progress_choose_exercise">Choose exercise</string>

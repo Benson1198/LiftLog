@@ -56,6 +56,15 @@ class NumberTextTest {
     }
 
     @Test
+    fun `absurdly large values are rejected`() {
+        assertEquals(NumberText.MAX_TYPED_WEIGHT, NumberText.parseWeight("100000")!!, 0.0)
+        assertNull(NumberText.parseWeight("100001"))
+        assertNull(NumberText.parseWeight("1e300"))
+        assertEquals(NumberText.MAX_TYPED_REPS, NumberText.parseReps("10000"))
+        assertNull(NumberText.parseReps("10001"))
+    }
+
+    @Test
     fun `parseReps accepts whole numbers and blank`() {
         assertEquals(8, NumberText.parseReps("8"))
         assertEquals(12, NumberText.parseReps(" 12 "))

@@ -1,0 +1,130 @@
+package com.liftlog.app.ui.workouts
+
+import com.liftlog.app.domain.model.Equipment
+import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutExercise
+import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.UnsupportedWorkoutRepository
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+private class FakeStartRepository : UnsupportedWorkoutRepository() {
+    var startCalls = 0
+    var startedDate: LocalDate? = null
+
+    /** Held closed to simulate a start that is still being written to the database. */
+    val gate = CompletableDeferred<Unit>()
+    val active = MutableStateFlow<Workout?>(null)
+
+    override fun observeActiveWorkout(): Flow<Workout?> = active
+
+    override suspend fun startWorkout(date: LocalDate, name: String?): Long {
+        startCalls++
+        startedDate = date
+        gate.await()
+        return 42L
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WorkoutsViewModelTest {
+
+    private val today = LocalDate.of(2026, 12, 28)
+    private lateinit var repository: FakeStartRepository
+    private lateinit var viewModel: WorkoutsViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        repository = FakeStartRepository()
+        viewModel = WorkoutsViewModel(repository, FakeClock(todayDate = today))
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `starting a workout uses today's date and reports the new id`() = runTest {
+        repository.gate.complete(Unit)
+        val ids = mutableListOf<Long>()
+
+        viewModel.onStartWorkout { ids += it }
+
+        assertEquals(listOf(42L), ids)
+        assertEquals(today, repository.startedDate)
+    }
+
+    @Test
+    fun `taps while a start is still under way are ignored`() = runTest {
+        val ids = mutableListOf<Long>()
+
+        viewModel.onStartWorkout { ids += it }
+        viewModel.onStartWorkout { ids += it }
+        viewModel.onStartWorkout { ids += it }
+        assertEquals(1, repository.startCalls)
+
+        repository.gate.complete(Unit)
+
+        assertEquals(listOf(42L), ids)
+    }
+
+    @Test
+    fun `a later tap after the first start finished works again`() = runTest {
+        repository.gate.complete(Unit)
+        val ids = mutableListOf<Long>()
+
+        viewModel.onStartWorkout { ids += it }
+        viewModel.onStartWorkout { ids += it }
+
+        assertEquals(2, repository.startCalls)
+        assertEquals(listOf(42L, 42L), ids)
+    }
+
+    @Test
+    fun `the active card counts working sets with reps like History does`() {
+        val exercise = Exercise(1, "Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val workout = Workout(
+            id = 1,
+            date = today,
+            name = null,
+            startedAt = 0,
+            endedAt = null,
+            note = null,
+            routineId = null,
+            exercises = listOf(
+                WorkoutExercise(
+                    id = 1,
+                    exercise = exercise,
+                    position = 0,
+                    sets = listOf(
+                        WorkoutSet(1, 0, 40.0, 10, isWarmup = true),
+                        WorkoutSet(2, 1, 80.0, 8),
+                        WorkoutSet(3, 2, 80.0, 0), // empty, not counted
+                        WorkoutSet(4, 3, 82.5, 6),
+                    ),
+                ),
+                WorkoutExercise(id = 2, exercise = exercise, position = 1, sets = emptyList()),
+            ),
+        )
+
+        val state = WorkoutsUiState.Active(workout)
+
+        assertEquals(2, state.exerciseCount)
+        assertEquals(2, state.setCount)
+    }
+}

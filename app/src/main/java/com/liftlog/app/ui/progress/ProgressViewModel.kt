@@ -10,6 +10,7 @@ import com.liftlog.app.domain.model.ProgressMetric
 import com.liftlog.app.domain.model.ProgressRange
 import com.liftlog.app.domain.repository.ProgressRepository
 import com.liftlog.app.domain.repository.SettingsRepository
+import com.liftlog.app.ui.components.DatedValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,7 +68,7 @@ class ProgressViewModel @Inject constructor(
                 range,
             ) { sets, unit, metric, range ->
                 val points = ProgressCalculator.series(sets, metric, range, clock.today())
-                    .map { ProgressPoint(it.date, UnitConverter.fromKg(it.valueKg, unit)) }
+                    .map { DatedValue(it.date, UnitConverter.fromKg(it.valueKg, unit)) }
                 ProgressUiState.Content(
                     exercises = exercises,
                     selected = selected,

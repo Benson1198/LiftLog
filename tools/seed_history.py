@@ -1,4 +1,4 @@
-"""Seeds a LiftLog database file with sample workouts so the charts have data.
+"""Seeds a LiftLog database file with sample workouts and body weight readings so the charts have data.
 
 Usage: python seed_history.py <path-to-liftlog.db> <today as YYYY-MM-DD>
 Test data only; used to check the progress charts on the emulator.
@@ -56,9 +56,17 @@ for i in range(14):
         sq = 90.0 + 5.0 * (i // 2)
         add_exercise(squat, 1, [(60.0, 8, True), (sq, 5, False), (sq, 5, False)])
 
+# 12 weekly body weight readings (kg) trending down with a little noise; the newest is 5 days ago.
+con.execute("DELETE FROM body_weight")
+readings = [84.2, 83.9, 84.0, 83.4, 83.1, 83.3, 82.6, 82.4, 82.5, 81.8, 81.5, 81.2]
+for i, kg in enumerate(readings):
+    day = today - datetime.timedelta(days=5 + 7 * (len(readings) - 1 - i))
+    con.execute("INSERT INTO body_weight (date, weightKg) VALUES (?, ?)", ((day - EPOCH).days, kg))
+
 con.commit()
 con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 count = con.execute("SELECT COUNT(*) FROM workout").fetchone()[0]
 sets = con.execute("SELECT COUNT(*) FROM workout_set").fetchone()[0]
-print(f"seeded {count} workouts, {sets} sets")
+readings_count = con.execute("SELECT COUNT(*) FROM body_weight").fetchone()[0]
+print(f"seeded {count} workouts, {sets} sets, {readings_count} body weight readings")
 con.close()

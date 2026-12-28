@@ -1,4 +1,4 @@
-package com.liftlog.app.ui.progress
+package com.liftlog.app.ui.components
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

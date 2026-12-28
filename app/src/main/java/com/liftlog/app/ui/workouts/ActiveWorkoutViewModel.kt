@@ -71,16 +71,23 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun onDateChange(date: LocalDate) = updateDetails { w -> Triple(w.name, w.note, date) }
 
-    /** Marks the workout finished, then calls [onDone] (to leave the screen). */
+    /** True once the screen is being closed, so a second tap cannot close it twice. */
+    private var leaving = false
+
+    /** Marks the workout finished, then calls [onDone] (to leave the screen). Only the first call counts. */
     fun onFinish(onDone: () -> Unit) {
+        if (leaving) return
+        leaving = true
         viewModelScope.launch {
             workouts.finishWorkout(workoutId)
             onDone()
         }
     }
 
-    /** Deletes the whole workout, then calls [onDone]. */
+    /** Deletes the whole workout, then calls [onDone]. Only the first call counts. */
     fun onDiscard(onDone: () -> Unit) {
+        if (leaving) return
+        leaving = true
         viewModelScope.launch {
             workouts.deleteWorkout(workoutId)
             onDone()
@@ -122,15 +129,22 @@ class ActiveWorkoutViewModel @Inject constructor(
     }
 
     /**
-     * Saves what the user typed. Text that is not a valid number is ignored, so a half-typed
-     * value never overwrites the stored one. Weight text is in the user's current unit.
+     * Saves what the user typed. Each field is judged on its own: text that is not a valid
+     * number is ignored, so a half-typed value never overwrites what is stored, and it does not
+     * stop the other field from being saved. Weight text is in the user's current unit.
      */
     fun onSetValuesChange(setId: Long, weightText: String, repsText: String) {
-        val weight = NumberText.parseWeight(weightText) ?: return
-        val reps = NumberText.parseReps(repsText) ?: return
+        val weight = NumberText.parseWeight(weightText)
+        val reps = NumberText.parseReps(repsText)
+        if (weight == null && reps == null) return
         viewModelScope.launch {
+            val stored = currentSet(setId) ?: return@launch
             val unit = settings.weightUnit.first()
-            workouts.updateSetWeightAndReps(setId, UnitConverter.toKg(weight, unit), reps)
+            workouts.updateSetWeightAndReps(
+                setId = setId,
+                weightKg = weight?.let { UnitConverter.toKg(it, unit) } ?: stored.weightKg,
+                reps = reps ?: stored.reps,
+            )
         }
     }
 
@@ -147,6 +161,12 @@ class ActiveWorkoutViewModel @Inject constructor(
     }
 
     // --- Helpers ------------------------------------------------------------------------------
+
+    private fun currentSet(setId: Long): WorkoutSet? =
+        (uiState.value as? ActiveWorkoutUiState.Content)
+            ?.workout?.exercises
+            ?.flatMap { it.sets }
+            ?.firstOrNull { it.id == setId }
 
     private fun currentSets(workoutExerciseId: Long): List<WorkoutSet> =
         (uiState.value as? ActiveWorkoutUiState.Content)

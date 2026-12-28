@@ -21,15 +21,18 @@ class ExerciseRepositoryImpl @Inject constructor(
 
     override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> =
         dao.observeFiltered(
-            query = filter.query.trim(),
+            query = escapeLike(filter.query.trim()),
             muscleGroup = filter.muscleGroup,
             equipment = filter.equipment,
         ).map { list -> list.map { it.toDomain() } }
 
     override suspend fun getExercise(id: Long): Exercise? = dao.getById(id)?.toDomain()
 
-    override suspend fun nameExists(name: String, excludeId: Long?): Boolean =
-        dao.countByName(name.trim(), excludeId ?: NO_EXCLUDED_ID) > 0
+    /** Compared in Kotlin so that case is ignored for every alphabet, not just ASCII like SQLite does. */
+    override suspend fun nameExists(name: String, excludeId: Long?): Boolean {
+        val wanted = name.trim()
+        return dao.getIdsAndNames().any { it.id != excludeId && it.name.trim().equals(wanted, ignoreCase = true) }
+    }
 
     override suspend fun createCustomExercise(
         name: String,
@@ -53,7 +56,8 @@ class ExerciseRepositoryImpl @Inject constructor(
     override suspend fun deleteCustomExercise(id: Long): Boolean = dao.deleteCustom(id) > 0
 
     private companion object {
-        /** Row ids start at 1, so -1 never matches an existing exercise. */
-        const val NO_EXCLUDED_ID = -1L
+        /** Makes `%`, `_` and `\` match themselves in a `LIKE ... ESCAPE '\'` query. */
+        fun escapeLike(text: String): String =
+            text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     }
 }

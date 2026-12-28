@@ -18,21 +18,27 @@ object NumberText {
 
     fun repsFieldText(value: Int): String = if (value == 0) "" else value.toString()
 
+    /** The largest weight accepted in a field, in whatever unit the user types. */
+    const val MAX_TYPED_WEIGHT = 100_000.0
+
+    /** The largest rep count accepted in a field. */
+    const val MAX_TYPED_REPS = 10_000
+
     /**
      * Parses a typed weight. A blank field counts as 0. Accepts "," as the decimal separator.
-     * Returns null for anything that is not a finite number of at least zero.
+     * Returns null for anything that is not a number from 0 to [MAX_TYPED_WEIGHT].
      */
     fun parseWeight(text: String): Double? {
         val cleaned = text.trim().replace(',', '.')
         if (cleaned.isEmpty()) return 0.0
         val value = cleaned.toDoubleOrNull() ?: return null
-        return value.takeIf { it.isFinite() && it >= 0.0 }
+        return value.takeIf { it.isFinite() && it >= 0.0 && it <= MAX_TYPED_WEIGHT }
     }
 
-    /** Parses typed reps. A blank field counts as 0; negatives and non-numbers return null. */
+    /** Parses typed reps. A blank field counts as 0; negatives, non-numbers and more than [MAX_TYPED_REPS] return null. */
     fun parseReps(text: String): Int? {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return 0
-        return cleaned.toIntOrNull()?.takeIf { it >= 0 }
+        return cleaned.toIntOrNull()?.takeIf { it in 0..MAX_TYPED_REPS }
     }
 }

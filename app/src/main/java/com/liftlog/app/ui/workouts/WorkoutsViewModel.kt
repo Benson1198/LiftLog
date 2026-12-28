@@ -26,10 +26,21 @@ class WorkoutsViewModel @Inject constructor(
             initialValue = WorkoutsUiState.Loading,
         )
 
-    /** Starts a workout dated today and reports its id so the screen can open it. */
+    private var starting = false
+
+    /**
+     * Starts a workout dated today and reports its id so the screen can open it. Taps that
+     * arrive while a start is already under way are ignored.
+     */
     fun onStartWorkout(onStarted: (workoutId: Long) -> Unit) {
+        if (starting) return
+        starting = true
         viewModelScope.launch {
-            onStarted(workouts.startWorkout(clock.today()))
+            try {
+                onStarted(workouts.startWorkout(clock.today()))
+            } finally {
+                starting = false
+            }
         }
     }
 

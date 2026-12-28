@@ -1,4 +1,4 @@
-package com.liftlog.app.ui.progress
+package com.liftlog.app.ui.components
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +18,9 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
+import com.patrykandpatrick.vico.compose.cartesian.Zoom
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
@@ -30,13 +33,19 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
+/** One chart point: a day and its value, already in the unit shown to the user. */
+data class DatedValue(
+    val date: LocalDate,
+    val value: Double,
+)
+
 /**
- * A line chart of one value per day. X is the date (as an epoch day), Y is [ProgressPoint.value].
+ * A line chart of one value per day. X is the date (as an epoch day), Y is [DatedValue.value].
  * Colors come from the Material theme so the chart follows light, dark and dynamic color.
  */
 @Composable
-fun ProgressChart(
-    points: List<ProgressPoint>,
+fun DateLineChart(
+    points: List<DatedValue>,
     modifier: Modifier = Modifier,
 ) {
     val modelProducer = remember { CartesianChartModelProducer() }
@@ -80,6 +89,10 @@ fun ProgressChart(
             ),
             modelProducer = modelProducer,
             modifier = modifier,
+            // Show the whole range at once. Vico's default keeps a fixed spacing between points
+            // and starts scrolled to the oldest one, which hides the latest readings.
+            scrollState = rememberVicoScrollState(scrollEnabled = false),
+            zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
         )
     }
 }

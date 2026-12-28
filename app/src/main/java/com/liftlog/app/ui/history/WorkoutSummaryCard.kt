@@ -39,6 +39,7 @@ import kotlin.math.roundToLong
 /** One finished workout. Tap to open it; the menu offers Open and Delete. */
 @Composable
 fun WorkoutSummaryCard(
+    modifier: Modifier = Modifier,
     summary: WorkoutSummary,
     unit: WeightUnit,
     showDate: Boolean,
@@ -46,7 +47,7 @@ fun WorkoutSummaryCard(
     onDelete: () -> Unit,
 ) {
     val name = summary.name ?: stringResource(R.string.workout_default_name)
-    OutlinedSurfaceCard(onClick = onOpen) {
+    OutlinedSurfaceCard(modifier = modifier, onClick = onOpen) {
         Row(
             modifier = Modifier.padding(start = Spacing.Medium, top = Spacing.Small, bottom = Spacing.Small),
             verticalAlignment = Alignment.CenterVertically,

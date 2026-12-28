@@ -21,7 +21,7 @@ object ProgressCalculator {
         range: ProgressRange,
         today: LocalDate,
     ): List<ChartPoint> {
-        val earliest = range.months?.let { today.minusMonths(it) }
+        val earliest = range.startDate(today)
         return sets
             .asSequence()
             .filter { it.reps > 0 && it.weightKg > 0.0 }

@@ -23,30 +23,47 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.ui.theme.Spacing
+import kotlinx.coroutines.flow.drop
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseEditorSheet(
     state: ExerciseEditorState,
-    onNameChange: (String) -> Unit,
+    onNameEdited: () -> Unit,
     onMuscleGroupSelected: (MuscleGroup) -> Unit,
     onEquipmentSelected: (Equipment) -> Unit,
-    onSave: () -> Unit,
+    onSave: (name: String) -> Unit,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onDeleteConfirm: () -> Unit,
     onDeleteDismiss: () -> Unit,
 ) {
+    // The field keeps its own text (seeded from the exercise being edited); the ViewModel
+    // only hears that the user is typing again, and gets the text when Save is tapped.
+    val nameState = rememberTextFieldState(state.name)
+    val currentOnNameEdited by rememberUpdatedState(onNameEdited)
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .drop(1) // The first value is the seed text, not an edit.
+            .collect { currentOnNameEdited() }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // The form is tall, so always open fully instead of stopping at a half-height state.
@@ -72,15 +89,14 @@ fun ExerciseEditorSheet(
             )
 
             OutlinedTextField(
-                value = state.name,
-                onValueChange = onNameChange,
+                state = nameState,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(text = stringResource(R.string.exercise_field_name)) },
                 isError = state.nameError != null,
                 supportingText = state.nameError?.let { error ->
                     { Text(text = stringResource(error.messageRes())) }
                 },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 shape = MaterialTheme.shapes.small,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
@@ -128,7 +144,7 @@ fun ExerciseEditorSheet(
                     TextButton(onClick = onDismiss) {
                         Text(text = stringResource(R.string.action_cancel))
                     }
-                    Button(onClick = onSave) {
+                    Button(onClick = { onSave(nameState.text.toString()) }) {
                         Text(text = stringResource(R.string.action_save))
                     }
                 }

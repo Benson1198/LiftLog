@@ -80,7 +80,8 @@ class ExerciseLibraryViewModel @Inject constructor(
         )
     }
 
-    fun onEditorNameChange(name: String) = updateEditor { it.copy(name = name, nameError = null) }
+    /** The user is typing again, so an earlier name error no longer applies. */
+    fun onEditorNameEdited() = updateEditor { it.copy(nameError = null) }
 
     fun onEditorMuscleGroupSelected(group: MuscleGroup) = updateEditor { it.copy(muscleGroup = group) }
 
@@ -90,9 +91,10 @@ class ExerciseLibraryViewModel @Inject constructor(
         _editor.value = null
     }
 
-    fun onSaveClick() {
+    /** Saves the exercise with the [typedName] from the field. A blank or duplicate name keeps the sheet open with an error. */
+    fun onSaveClick(typedName: String) {
         val state = _editor.value ?: return
-        val name = state.name.trim()
+        val name = typedName.trim()
         viewModelScope.launch {
             when {
                 name.isEmpty() -> updateEditor { it.copy(nameError = ExerciseNameError.REQUIRED) }

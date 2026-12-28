@@ -35,6 +35,19 @@ abstract class WorkoutDao {
     @Query("SELECT * FROM workout WHERE id = :id")
     abstract suspend fun getWorkoutEntity(id: Long): WorkoutEntity?
 
+    /** Id of the newest workout that has not been finished, or null. */
+    @Query("SELECT id FROM workout WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    abstract suspend fun getActiveWorkoutId(): Long?
+
+    /**
+     * Inserts [workout] unless one is already in progress, in which case that workout's id is
+     * returned. Only one workout is in progress at a time, and this stops a double tap on
+     * "Start workout" from creating two.
+     */
+    @Transaction
+    open suspend fun insertUnlessActive(workout: WorkoutEntity): Long =
+        getActiveWorkoutId() ?: insertWorkout(workout)
+
     @Transaction
     @Query("SELECT * FROM workout WHERE id = :id")
     abstract suspend fun getWorkout(id: Long): WorkoutWithDetails?
@@ -101,12 +114,16 @@ abstract class WorkoutDao {
         )
     }
 
-    /** Creates a workout and one (empty) exercise entry per routine exercise, in routine order. */
+    /**
+     * Creates a workout and one (empty) exercise entry per routine exercise, in routine order.
+     * If a workout is already in progress, nothing is created and its id is returned.
+     */
     @Transaction
     open suspend fun createFromRoutine(
         workout: WorkoutEntity,
         routineExercises: List<RoutineExerciseEntity>,
     ): Long {
+        getActiveWorkoutId()?.let { return it }
         val workoutId = insertWorkout(workout)
         routineExercises.sortedBy { it.position }.forEachIndexed { index, routineExercise ->
             insertWorkoutExercise(

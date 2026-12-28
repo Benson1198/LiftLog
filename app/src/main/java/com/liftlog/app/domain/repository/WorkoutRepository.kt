@@ -20,9 +20,10 @@ interface WorkoutRepository {
     /** Every date that has at least one workout, ascending. Used to mark the calendar. */
     fun observeWorkoutDates(): Flow<List<LocalDate>>
 
+    /** Starts a workout and returns its id. If one is already in progress, returns that one instead. */
     suspend fun startWorkout(date: LocalDate, name: String? = null): Long
 
-    /** Starts a workout containing the routine's exercises (without sets). */
+    /** Starts a workout containing the routine's exercises (without sets), unless one is already in progress. */
     suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long
 
     suspend fun finishWorkout(id: Long)

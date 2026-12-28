@@ -107,7 +107,7 @@ fun ExerciseLibraryScreen(
     editor?.let { editorState ->
         ExerciseEditorSheet(
             state = editorState,
-            onNameChange = viewModel::onEditorNameChange,
+            onNameEdited = viewModel::onEditorNameEdited,
             onMuscleGroupSelected = viewModel::onEditorMuscleGroupSelected,
             onEquipmentSelected = viewModel::onEditorEquipmentSelected,
             onSave = viewModel::onSaveClick,

@@ -52,11 +52,11 @@ fun LiftLogNavHost(
         composable(TopLevelDestination.WORKOUTS.route) {
             WorkoutsScreen(
                 onOpenExercises = { navController.navigate(Routes.EXERCISES) },
-                onOpenWorkout = { workoutId -> navController.navigate(Routes.workout(workoutId)) },
+                onOpenWorkout = { workoutId -> navController.openWorkout(workoutId) },
             )
         }
         composable(TopLevelDestination.HISTORY.route) {
-            HistoryScreen(onOpenWorkout = { workoutId -> navController.navigate(Routes.workout(workoutId)) })
+            HistoryScreen(onOpenWorkout = { workoutId -> navController.openWorkout(workoutId) })
         }
         composable(TopLevelDestination.PROGRESS.route) { ProgressScreen() }
         composable(TopLevelDestination.BODY.route) { BodyScreen() }
@@ -92,4 +92,9 @@ fun LiftLogNavHost(
             )
         }
     }
+}
+
+/** Opens a workout; a repeated tap on the same item does not stack a second copy of the screen. */
+private fun NavHostController.openWorkout(workoutId: Long) {
+    navigate(Routes.workout(workoutId)) { launchSingleTop = true }
 }

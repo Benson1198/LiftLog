@@ -26,7 +26,10 @@ sealed interface ExerciseLibraryUiState {
 
 enum class ExerciseNameError { REQUIRED, TAKEN }
 
-/** State of the add/edit sheet. [exerciseId] is null when creating a new exercise. */
+/**
+ * State of the add/edit sheet. [exerciseId] is null when creating a new exercise.
+ * [name] only seeds the text field (and names the exercise in the delete dialog); the field owns the text after that.
+ */
 data class ExerciseEditorState(
     val exerciseId: Long? = null,
     val name: String = "",
