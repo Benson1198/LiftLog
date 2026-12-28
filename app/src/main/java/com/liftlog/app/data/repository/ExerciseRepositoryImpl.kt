@@ -28,6 +28,9 @@ class ExerciseRepositoryImpl @Inject constructor(
 
     override suspend fun getExercise(id: Long): Exercise? = dao.getById(id)?.toDomain()
 
+    override suspend fun nameExists(name: String, excludeId: Long?): Boolean =
+        dao.countByName(name.trim(), excludeId ?: NO_EXCLUDED_ID) > 0
+
     override suspend fun createCustomExercise(
         name: String,
         muscleGroup: MuscleGroup,
@@ -48,4 +51,9 @@ class ExerciseRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteCustomExercise(id: Long): Boolean = dao.deleteCustom(id) > 0
+
+    private companion object {
+        /** Row ids start at 1, so -1 never matches an existing exercise. */
+        const val NO_EXCLUDED_ID = -1L
+    }
 }

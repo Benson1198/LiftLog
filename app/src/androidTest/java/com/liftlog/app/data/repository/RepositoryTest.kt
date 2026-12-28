@@ -67,6 +67,15 @@ class RepositoryTest {
     }
 
     @Test
+    fun nameExistsTrimsIgnoresCaseAndHonoursTheExcludedId() = runTest {
+        val id = exercises.createCustomExercise("Zercher Squat", MuscleGroup.QUADS, Equipment.BARBELL)
+
+        assertTrue(exercises.nameExists("  zercher squat "))
+        assertFalse(exercises.nameExists("zercher squat", excludeId = id))
+        assertFalse(exercises.nameExists("Front Squat"))
+    }
+
+    @Test
     fun presetExercisesCannotBeEditedOrDeleted() = runTest {
         val presetId = db.exerciseDao().insert(
             com.liftlog.app.data.db.exerciseEntity("Preset", isCustom = false),

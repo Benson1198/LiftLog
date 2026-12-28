@@ -72,6 +72,18 @@ class ExerciseDaoTest {
     }
 
     @Test
+    fun countByNameIsCaseInsensitiveAndCanExcludeOneRow() = runTest {
+        db = createEmptyInMemoryDatabase()
+        val dao = db.exerciseDao()
+        val id = dao.insert(exerciseEntity("Bench Press"))
+
+        assertEquals(1, dao.countByName("bench press", excludeId = -1))
+        assertEquals(1, dao.countByName("BENCH PRESS", excludeId = -1))
+        assertEquals("Excluding itself finds nothing", 0, dao.countByName("Bench Press", excludeId = id))
+        assertEquals(0, dao.countByName("Squat", excludeId = -1))
+    }
+
+    @Test
     fun deleteCustomRemovesOnlyUserExercises() = runTest {
         db = createEmptyInMemoryDatabase()
         val dao = db.exerciseDao()

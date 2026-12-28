@@ -33,6 +33,10 @@ interface ExerciseDao {
     @Query("SELECT COUNT(*) FROM exercise")
     suspend fun count(): Int
 
+    /** Number of exercises named [name] (case-insensitive), ignoring the one with id [excludeId]. */
+    @Query("SELECT COUNT(*) FROM exercise WHERE name = :name COLLATE NOCASE AND id != :excludeId")
+    suspend fun countByName(name: String, excludeId: Long): Int
+
     @Insert
     suspend fun insert(exercise: ExerciseEntity): Long
 

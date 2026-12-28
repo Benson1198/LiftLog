@@ -1,0 +1,184 @@
+package com.liftlog.app.ui.exercises
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import com.liftlog.app.R
+import com.liftlog.app.domain.model.Equipment
+import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.ui.theme.Spacing
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ExerciseEditorSheet(
+    state: ExerciseEditorState,
+    onNameChange: (String) -> Unit,
+    onMuscleGroupSelected: (MuscleGroup) -> Unit,
+    onEquipmentSelected: (Equipment) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+    onDeleteConfirm: () -> Unit,
+    onDeleteDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // The form is tall, so always open fully instead of stopping at a half-height state.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            Text(
+                text = stringResource(
+                    if (state.isEditing) R.string.exercise_editor_title_edit else R.string.exercise_editor_title_new,
+                ),
+                style = MaterialTheme.typography.titleLarge,
+            )
+
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = onNameChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(text = stringResource(R.string.exercise_field_name)) },
+                isError = state.nameError != null,
+                supportingText = state.nameError?.let { error ->
+                    { Text(text = stringResource(error.messageRes())) }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.small,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+
+            ChipGroup(label = stringResource(R.string.exercise_field_muscle_group)) {
+                MuscleGroup.entries.forEach { group ->
+                    FilterChip(
+                        selected = group == state.muscleGroup,
+                        onClick = { onMuscleGroupSelected(group) },
+                        label = { Text(text = stringResource(group.labelRes())) },
+                    )
+                }
+            }
+
+            ChipGroup(label = stringResource(R.string.exercise_field_equipment)) {
+                Equipment.entries.forEach { equipment ->
+                    FilterChip(
+                        selected = equipment == state.equipment,
+                        onClick = { onEquipmentSelected(equipment) },
+                        label = { Text(text = stringResource(equipment.labelRes())) },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                if (state.isEditing) {
+                    TextButton(onClick = onDelete) {
+                        Text(
+                            text = stringResource(R.string.action_delete),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small, Alignment.End),
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(R.string.action_cancel))
+                    }
+                    Button(onClick = onSave) {
+                        Text(text = stringResource(R.string.action_save))
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = onDeleteDismiss,
+            title = { Text(text = stringResource(R.string.exercise_delete_title)) },
+            text = { Text(text = stringResource(R.string.exercise_delete_message, state.name)) },
+            confirmButton = {
+                TextButton(onClick = onDeleteConfirm) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDeleteDismiss) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipGroup(
+    label: String,
+    chips: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        ) {
+            chips()
+        }
+    }
+}
+
+private fun ExerciseNameError.messageRes(): Int = when (this) {
+    ExerciseNameError.REQUIRED -> R.string.exercise_error_name_required
+    ExerciseNameError.TAKEN -> R.string.exercise_error_name_taken
+}

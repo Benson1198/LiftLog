@@ -24,9 +24,15 @@ fun LiftLogApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
+    // Hide the bar on detail screens (e.g. the exercise library) but not before the first destination loads.
+    val showBottomBar = currentDestination == null ||
+        TopLevelDestination.entries.any { top ->
+            currentDestination.hierarchy.any { it.route == top.route }
+        }
+
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (showBottomBar) NavigationBar {
                 TopLevelDestination.entries.forEach { destination ->
                     val selected = currentDestination?.hierarchy
                         ?.any { it.route == destination.route } == true

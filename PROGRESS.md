@@ -3,8 +3,8 @@
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
-- **Phase:** Milestones 1 and 2 done. Plan approved on 2026-12-27.
-- **Next action:** Milestone 3: exercise library UI (list grouped by muscle group, search, filters, add/edit/delete custom exercise).
+- **Phase:** Milestones 1, 2 and 3 done. Plan approved on 2026-12-27.
+- **Next action:** Milestone 4: workout logging (Start workout, active workout screen styled like the design reference: SET / KG / REPS rows, warm-up flag, green check to complete a set, Add set, duplicate set, kg/lb units, exercise picker reusing the library).
 - **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
 - **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
 - **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
@@ -27,7 +27,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - [x] 0. Plan presented and approved
 - [x] 1. Project setup and theme (light, dark, system override, dynamic color)
 - [x] 2. Database and repositories (Room, Hilt)
-- [ ] 3. Exercise library
+- [x] 3. Exercise library
 - [ ] 4. Workout logging
 - [ ] 5. History
 - [ ] 6. Progress charts
@@ -53,7 +53,10 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - **Design reference (user image, 2026-12-28):** dark charcoal screen, outlined rounded cards, large rounded number fields for KG/REPS, green circular check for a completed set, amber accent for warm-up sets and the "NEW PR" chip, blue circular countdown ring for the rest timer, small uppercase gray labels ("ACTIVE WORKOUT", "SET", "KG", "REPS", "REST"), outlined "Add set" and "Skip" buttons. Fallback palette and `MaterialTheme.extendedColors` (success, warmup, personalRecord) implement this. Use these, never hardcoded colors.
 - **Dynamic color (decided 2026-12-28):** opt-in, OFF by default, switch in Settings (shown only on Android 12+). Off = the LiftLog palette from the reference image. `extendedColors` are fixed either way.
 - Database: schema v1 (see `app/schemas/`). Weights in kg, dates as epoch days, `Workout.name` added for titles like "Push day", sets are "done" when `completedAt` is set. Preloaded exercises (~100) are inserted in a Room `onCreate` callback and cannot be edited or deleted; custom ones can.
-- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (30 tests incl. DataStore settings). JVM tests: `.\gradlew.bat test` (7 tests; the DataStore test is on-device because DataStore file replace fails on a Windows JVM).
+- Room data layer tests need the emulator: `.\gradlew.bat connectedDebugAndroidTest` (32 tests incl. DataStore settings). JVM tests: `.\gradlew.bat test` (19 tests; the DataStore test is on-device because DataStore file replace fails on a Windows JVM).
+
+- **Exercise library (M3):** reached from the list icon in the Workouts top bar (route exercises, bottom bar hidden there). Preloaded exercises are read-only; only custom ones open the edit sheet. Names must be unique (case-insensitive). M4 must reuse the list/filters as a picker.
+- **Compose notes (Material3 1.5):** use ememberBottomSheetState(initialValue = Hidden, enabledValues = ...) (not the deprecated ememberModalBottomSheetState), avoid ListItem (deprecated overload), and drive text fields from local state (TextFieldState), not from a database-backed flow: that dropped/reordered typed characters.
 
 ## Open questions
 - (none yet)
@@ -63,4 +66,5 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - 2026-12-27: M1 done. Gradle project, version catalog, Hilt, DataStore theme setting (System/Light/Dark), M3 light/dark + dynamic color, bottom-nav shell with empty states, Settings theme picker. `assembleDebug` and `test` pass (3 tests). Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
 - 2026-12-28: M2 done. Room schema v1 (exercise, workout, workout_exercise, workout_set, routine, routine_exercise, body_weight, personal_record), DAOs, seed of ~100 exercises, domain models, repositories (exercise, workout, routine, body weight, settings) wired with Hilt, theme restyled to the reference image. `assembleDebug` and `test` pass (7), `connectedDebugAndroidTest` passes (27) on the API 37 emulator.
 - 2026-12-28: Dynamic color is now an opt-in setting (off by default) stored in DataStore; Settings switch added; verified on emulator in light and dark. Tests: 7 JVM, 30 on device, all passing.
+- 2026-12-28: M3 done. Exercise library screens: grouped sticky-header list, search, muscle-group and equipment filter chips, empty state with Clear filters, add/edit/delete custom exercises in a bottom sheet with validation. Tests: 19 JVM, 32 on device, all passing. Checked on emulator in light and dark.
 

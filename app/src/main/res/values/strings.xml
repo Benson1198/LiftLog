@@ -19,6 +19,58 @@
     <string name="body_empty_title">No body weight entries</string>
     <string name="body_empty_body">Log your body weight to see its trend over time.</string>
 
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_clear_search">Clear search</string>
+
+    <!-- Exercise library -->
+    <string name="exercises_title">Exercises</string>
+    <string name="exercises_open">Exercise library</string>
+    <string name="exercises_search_hint">Search exercises</string>
+    <string name="exercises_add">Add exercise</string>
+    <string name="exercises_empty_title">No exercises found</string>
+    <string name="exercises_empty_body">Try a different search, or clear the filters.</string>
+    <string name="exercises_clear_filters">Clear filters</string>
+    <string name="exercise_custom_badge">Custom</string>
+    <string name="exercise_edit_hint">Tap to edit</string>
+    <string name="exercise_editor_title_new">New exercise</string>
+    <string name="exercise_editor_title_edit">Edit exercise</string>
+    <string name="exercise_field_name">Name</string>
+    <string name="exercise_field_muscle_group">Muscle group</string>
+    <string name="exercise_field_equipment">Equipment</string>
+    <string name="exercise_error_name_required">Enter a name</string>
+    <string name="exercise_error_name_taken">An exercise with this name already exists</string>
+    <string name="exercise_delete_title">Delete exercise?</string>
+    <string name="exercise_delete_message">\"%1$s\" and every set you logged for it will be permanently deleted.</string>
+
+    <!-- Muscle groups -->
+    <string name="muscle_chest">Chest</string>
+    <string name="muscle_back">Back</string>
+    <string name="muscle_shoulders">Shoulders</string>
+    <string name="muscle_biceps">Biceps</string>
+    <string name="muscle_triceps">Triceps</string>
+    <string name="muscle_forearms">Forearms</string>
+    <string name="muscle_quads">Quads</string>
+    <string name="muscle_hamstrings">Hamstrings</string>
+    <string name="muscle_glutes">Glutes</string>
+    <string name="muscle_calves">Calves</string>
+    <string name="muscle_abs">Abs</string>
+    <string name="muscle_full_body">Full body</string>
+    <string name="muscle_cardio">Cardio</string>
+
+    <!-- Equipment -->
+    <string name="equipment_barbell">Barbell</string>
+    <string name="equipment_dumbbell">Dumbbell</string>
+    <string name="equipment_machine">Machine</string>
+    <string name="equipment_cable">Cable</string>
+    <string name="equipment_bodyweight">Bodyweight</string>
+    <string name="equipment_kettlebell">Kettlebell</string>
+    <string name="equipment_band">Band</string>
+    <string name="equipment_other">Other</string>
+
     <!-- Settings -->
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme_title">Theme</string>

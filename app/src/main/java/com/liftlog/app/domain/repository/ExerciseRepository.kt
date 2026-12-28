@@ -12,6 +12,9 @@ interface ExerciseRepository {
 
     suspend fun getExercise(id: Long): Exercise?
 
+    /** True if another exercise already has this [name] (case-insensitive, trimmed). [excludeId] is the exercise being edited. */
+    suspend fun nameExists(name: String, excludeId: Long? = null): Boolean
+
     /** Creates a user exercise and returns its id. [name] is trimmed. */
     suspend fun createCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment): Long
 
