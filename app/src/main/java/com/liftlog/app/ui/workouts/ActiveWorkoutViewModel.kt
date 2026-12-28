@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +34,7 @@ import kotlinx.coroutines.launch
 class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val workouts: WorkoutRepository,
+    private val routines: RoutineRepository,
     private val settings: SettingsRepository,
     private val clock: Clock,
 ) : ViewModel() {
@@ -92,6 +95,19 @@ class ActiveWorkoutViewModel @Inject constructor(
             workouts.deleteWorkout(workoutId)
             onDone()
         }
+    }
+
+    /**
+     * Saves this workout's exercises (and its working-set counts as target sets) as a new routine
+     * called [name], then calls [onSaved]. A blank name saves nothing and returns false.
+     */
+    fun onSaveAsRoutine(name: String, onSaved: () -> Unit): Boolean {
+        val trimmed = name.trim().take(RoutineRules.MAX_NAME_LENGTH)
+        if (trimmed.isEmpty()) return false
+        viewModelScope.launch {
+            if (routines.createRoutineFromWorkout(workoutId, trimmed) != null) onSaved()
+        }
+        return true
     }
 
     // --- Exercises ----------------------------------------------------------------------------

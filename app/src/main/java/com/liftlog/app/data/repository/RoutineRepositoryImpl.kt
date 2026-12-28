@@ -4,6 +4,7 @@ import com.liftlog.app.data.db.dao.RoutineDao
 import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.mapper.toDomain
 import com.liftlog.app.domain.model.Routine
+import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.repository.RoutineRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,10 +32,14 @@ class RoutineRepositoryImpl @Inject constructor(
             .sortedBy { it.workoutExercise.position }
             .map { entry ->
                 val workingSets = entry.sets.count { !it.isWarmup }
-                entry.workoutExercise.exerciseId to workingSets.takeIf { it > 0 }
+                entry.workoutExercise.exerciseId to
+                    workingSets.coerceAtMost(RoutineRules.MAX_TARGET_SETS).takeIf { it > 0 }
             }
         return routineDao.createRoutine(name.trim(), exercises)
     }
+
+    override suspend fun updateRoutine(id: Long, name: String, exercises: List<Pair<Long, Int?>>): Boolean =
+        routineDao.updateRoutine(id, name.trim(), exercises)
 
     override suspend fun renameRoutine(id: Long, name: String) = routineDao.rename(id, name.trim())
 

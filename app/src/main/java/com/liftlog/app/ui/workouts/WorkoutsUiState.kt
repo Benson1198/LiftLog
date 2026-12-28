@@ -1,6 +1,15 @@
 package com.liftlog.app.ui.workouts
 
+import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.Workout
+
+/** The routines section of the Workouts tab. */
+sealed interface RoutinesUiState {
+    data object Loading : RoutinesUiState
+
+    /** Routines sorted by name; empty when the user has none. */
+    data class Content(val routines: List<Routine>) : RoutinesUiState
+}
 
 sealed interface WorkoutsUiState {
     data object Loading : WorkoutsUiState

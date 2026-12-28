@@ -5,6 +5,7 @@ import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutExercise
@@ -12,6 +13,7 @@ import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
 import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.FakeRoutineRepository
 import com.liftlog.app.testing.FakeSettingsRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -148,6 +150,7 @@ class ActiveWorkoutViewModelTest {
     )
 
     private lateinit var repository: FakeWorkoutRepository
+    private lateinit var routines: FakeRoutineRepository
     private lateinit var settings: FakeSettingsRepository
     private lateinit var clock: FakeClock
     private lateinit var savedState: SavedStateHandle
@@ -160,7 +163,8 @@ class ActiveWorkoutViewModelTest {
         settings = FakeSettingsRepository()
         clock = FakeClock()
         savedState = SavedStateHandle(mapOf(ActiveWorkoutViewModel.ARG_WORKOUT_ID to WORKOUT_ID))
-        viewModel = ActiveWorkoutViewModel(savedState, repository, settings, clock)
+        routines = FakeRoutineRepository()
+        viewModel = ActiveWorkoutViewModel(savedState, repository, routines, settings, clock)
     }
 
     @After
@@ -432,6 +436,45 @@ class ActiveWorkoutViewModelTest {
         collectAll()
 
         assertEquals(3_500L, viewModel.elapsedMillis.value)
+    }
+
+    @Test
+    fun `save as routine trims the name, saves this workout and reports it`() = runTest {
+        var saved = false
+
+        val accepted = viewModel.onSaveAsRoutine("  Push day  ") { saved = true }
+
+        assertTrue(accepted)
+        assertEquals(listOf(WORKOUT_ID to "Push day"), routines.savedFromWorkout)
+        assertTrue(saved)
+    }
+
+    @Test
+    fun `save as routine cuts an over-long name to the limit`() = runTest {
+        viewModel.onSaveAsRoutine("x".repeat(RoutineRules.MAX_NAME_LENGTH + 20)) {}
+
+        assertEquals(RoutineRules.MAX_NAME_LENGTH, routines.savedFromWorkout.single().second.length)
+    }
+
+    @Test
+    fun `save as routine with a blank name saves nothing and says so`() = runTest {
+        var saved = false
+
+        val accepted = viewModel.onSaveAsRoutine("   ") { saved = true }
+
+        assertFalse(accepted)
+        assertTrue(routines.savedFromWorkout.isEmpty())
+        assertFalse(saved)
+    }
+
+    @Test
+    fun `save as routine does not report success when the workout is gone`() = runTest {
+        routines.createFromWorkoutResult = null
+        var saved = false
+
+        viewModel.onSaveAsRoutine("Push day") { saved = true }
+
+        assertFalse(saved)
     }
 }
 

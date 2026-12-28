@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +55,48 @@ class RoutineAndBodyWeightDaoTest {
 
         dao.delete(b)
         assertNull(dao.observe(b).first())
+    }
+
+    @Test
+    fun updateRoutineRenamesAndReplacesExercisesInOrder() = runTest {
+        val bench = db.exerciseDao().insert(exerciseEntity("Bench"))
+        val row = db.exerciseDao().insert(exerciseEntity("Row"))
+        val squat = db.exerciseDao().insert(exerciseEntity("Squat"))
+        val dao = db.routineDao()
+        val id = dao.createRoutine("Upper", listOf(bench to 3, row to 4))
+
+        val updated = dao.updateRoutine(id, "Full body", listOf(squat to 5, bench to null, row to 2))
+
+        assertTrue(updated)
+        val routine = dao.observe(id).first()!!
+        assertEquals("Full body", routine.routine.name)
+        val ordered = routine.exercises.sortedBy { it.routineExercise.position }
+        assertEquals(listOf("Squat", "Bench", "Row"), ordered.map { it.exercise.name })
+        assertEquals(listOf(0, 1, 2), ordered.map { it.routineExercise.position })
+        assertEquals(listOf(5, null, 2), ordered.map { it.routineExercise.targetSets })
+    }
+
+    @Test
+    fun updateRoutineCanEmptyTheExerciseList() = runTest {
+        val bench = db.exerciseDao().insert(exerciseEntity("Bench"))
+        val dao = db.routineDao()
+        val id = dao.createRoutine("Push", listOf(bench to 3))
+
+        dao.updateRoutine(id, "Push", emptyList())
+
+        assertEquals(0, dao.observe(id).first()!!.exercises.size)
+    }
+
+    @Test
+    fun updateRoutineOfAMissingRoutineChangesNothing() = runTest {
+        val bench = db.exerciseDao().insert(exerciseEntity("Bench"))
+        val dao = db.routineDao()
+        val id = dao.createRoutine("Push", listOf(bench to 3))
+
+        assertFalse(dao.updateRoutine(id + 100, "Ghost", listOf(bench to 1)))
+
+        assertEquals(listOf("Push"), dao.observeAll().first().map { it.routine.name })
+        assertEquals(1, dao.getRoutineExercises(id).size)
     }
 
     @Test

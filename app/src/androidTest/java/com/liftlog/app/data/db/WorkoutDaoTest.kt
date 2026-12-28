@@ -392,7 +392,13 @@ class WorkoutDaoTest {
             listOf("Squat", "Bench"),
             details.exercises.sortedBy { it.workoutExercise.position }.map { it.exercise.name },
         )
-        assertTrue(details.exercises.all { it.sets.isEmpty() })
+        // Each exercise gets its target number of empty working sets, numbered from 0.
+        val ordered = details.exercises.sortedBy { it.workoutExercise.position }
+        assertEquals(listOf(3, 4), ordered.map { it.sets.size })
+        ordered.forEach { entry ->
+            assertEquals((0 until entry.sets.size).toList(), entry.sets.sortedBy { it.position }.map { it.position })
+            assertTrue(entry.sets.all { it.weightKg == 0.0 && it.reps == 0 && !it.isWarmup && it.completedAt == null })
+        }
     }
 
     @Test

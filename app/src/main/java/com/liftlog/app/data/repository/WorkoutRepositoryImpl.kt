@@ -38,10 +38,12 @@ class WorkoutRepositoryImpl @Inject constructor(
         workoutDao.insertUnlessActive(newWorkout(date = date, name = name, routineId = null))
 
     override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long {
-        val routineExercises = routineDao.getRoutineExercises(routineId)
+        // A routine deleted a moment ago starts a blank workout instead of failing.
+        val routine = routineDao.getRoutine(routineId)
+            ?: return workoutDao.insertUnlessActive(newWorkout(date = date, name = null, routineId = null))
         return workoutDao.createFromRoutine(
-            workout = newWorkout(date = date, name = null, routineId = routineId),
-            routineExercises = routineExercises,
+            workout = newWorkout(date = date, name = routine.name, routineId = routine.id),
+            routineExercises = routineDao.getRoutineExercises(routine.id),
         )
     }
 

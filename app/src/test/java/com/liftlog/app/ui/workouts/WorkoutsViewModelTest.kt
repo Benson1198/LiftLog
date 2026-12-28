@@ -3,10 +3,12 @@ package com.liftlog.app.ui.workouts
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.FakeRoutineRepository
 import com.liftlog.app.testing.UnsupportedWorkoutRepository
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -39,6 +43,17 @@ private class FakeStartRepository : UnsupportedWorkoutRepository() {
         gate.await()
         return 42L
     }
+
+    var routineStartCalls = 0
+    var startedRoutineId: Long? = null
+
+    override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long {
+        routineStartCalls++
+        startedRoutineId = routineId
+        startedDate = date
+        gate.await()
+        return 77L
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,13 +61,15 @@ class WorkoutsViewModelTest {
 
     private val today = LocalDate.of(2026, 12, 28)
     private lateinit var repository: FakeStartRepository
+    private lateinit var routines: FakeRoutineRepository
     private lateinit var viewModel: WorkoutsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         repository = FakeStartRepository()
-        viewModel = WorkoutsViewModel(repository, FakeClock(todayDate = today))
+        routines = FakeRoutineRepository()
+        viewModel = WorkoutsViewModel(repository, routines, FakeClock(todayDate = today))
     }
 
     @After
@@ -93,6 +110,42 @@ class WorkoutsViewModelTest {
 
         assertEquals(2, repository.startCalls)
         assertEquals(listOf(42L, 42L), ids)
+    }
+
+    @Test
+    fun `starting a routine uses today's date and reports the new id`() = runTest {
+        repository.gate.complete(Unit)
+        val ids = mutableListOf<Long>()
+
+        viewModel.onStartRoutine(5L) { ids += it }
+
+        assertEquals(listOf(77L), ids)
+        assertEquals(5L, repository.startedRoutineId)
+        assertEquals(today, repository.startedDate)
+    }
+
+    @Test
+    fun `taps on routines and on the start button share one in-flight guard`() = runTest {
+        val ids = mutableListOf<Long>()
+
+        viewModel.onStartRoutine(5L) { ids += it }
+        viewModel.onStartRoutine(6L) { ids += it }
+        viewModel.onStartWorkout { ids += it }
+        assertEquals(1, repository.routineStartCalls)
+        assertEquals(0, repository.startCalls)
+
+        repository.gate.complete(Unit)
+
+        assertEquals(listOf(77L), ids)
+    }
+
+    @Test
+    fun `routines are listed once loaded`() = runTest {
+        val routine = Routine(id = 1, name = "Push day", exercises = emptyList())
+        routines.routines.value = listOf(routine)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.routinesState.collect() }
+
+        assertEquals(RoutinesUiState.Content(listOf(routine)), viewModel.routinesState.value)
     }
 
     @Test

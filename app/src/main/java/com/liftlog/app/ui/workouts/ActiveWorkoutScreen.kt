@@ -25,6 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -34,6 +36,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import com.liftlog.app.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.coroutines.launch
 
 @Composable
 fun ActiveWorkoutScreen(
@@ -100,6 +104,7 @@ private sealed interface WorkoutDialog {
     data object Rename : WorkoutDialog
     data object Date : WorkoutDialog
     data object Discard : WorkoutDialog
+    data object SaveAsRoutine : WorkoutDialog
     data class RemoveExercise(val entry: WorkoutExercise) : WorkoutDialog
     data class SetNote(val set: WorkoutSet) : WorkoutDialog
 }
@@ -115,6 +120,9 @@ private fun ActiveWorkoutContent(
     val workout = state.workout
     var dialog by remember { mutableStateOf<WorkoutDialog?>(null) }
     val today = remember { LocalDate.now() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val routineSavedMessage = stringResource(R.string.workout_saved_as_routine)
 
     val setActions = remember(viewModel) {
         SetActions(
@@ -128,6 +136,7 @@ private fun ActiveWorkoutContent(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             LiftLogTopBar(
                 title = stringResource(
@@ -142,8 +151,10 @@ private fun ActiveWorkoutContent(
                     }
                     WorkoutMenu(
                         isFinished = workout.isFinished,
+                        canSaveAsRoutine = workout.exercises.isNotEmpty(),
                         onRename = { dialog = WorkoutDialog.Rename },
                         onChangeDate = { dialog = WorkoutDialog.Date },
+                        onSaveAsRoutine = { dialog = WorkoutDialog.SaveAsRoutine },
                         onDiscard = { dialog = WorkoutDialog.Discard },
                     )
                 },
@@ -202,6 +213,7 @@ private fun ActiveWorkoutContent(
         onDismiss = { dialog = null },
         viewModel = viewModel,
         onDiscarded = onBack,
+        onRoutineSaved = { scope.launch { snackbarHostState.showSnackbar(routineSavedMessage) } },
     )
 }
 
@@ -231,8 +243,10 @@ private fun EmptyWorkoutHint() {
 @Composable
 private fun WorkoutMenu(
     isFinished: Boolean,
+    canSaveAsRoutine: Boolean,
     onRename: () -> Unit,
     onChangeDate: () -> Unit,
+    onSaveAsRoutine: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -259,6 +273,14 @@ private fun WorkoutMenu(
                 },
             )
             DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.workout_save_as_routine)) },
+                enabled = canSaveAsRoutine,
+                onClick = {
+                    expanded = false
+                    onSaveAsRoutine()
+                },
+            )
+            DropdownMenuItem(
                 text = {
                     Text(
                         text = stringResource(if (isFinished) R.string.workout_delete else R.string.workout_discard),
@@ -282,9 +304,20 @@ private fun WorkoutDialogs(
     onDismiss: () -> Unit,
     viewModel: ActiveWorkoutViewModel,
     onDiscarded: () -> Unit,
+    onRoutineSaved: () -> Unit,
 ) {
     when (dialog) {
         null -> Unit
+        WorkoutDialog.SaveAsRoutine -> TextInputDialog(
+            title = stringResource(R.string.workout_save_as_routine_title),
+            label = stringResource(R.string.routine_name_label),
+            initialText = workout.name.orEmpty(),
+            onConfirm = { name ->
+                // A blank name keeps the dialog open instead of silently doing nothing.
+                if (viewModel.onSaveAsRoutine(name, onSaved = onRoutineSaved)) onDismiss()
+            },
+            onDismiss = onDismiss,
+        )
         WorkoutDialog.Rename -> TextInputDialog(
             title = stringResource(R.string.workout_rename_title),
             label = stringResource(R.string.workout_name_hint),

@@ -35,10 +35,34 @@ abstract class RoutineDao {
     @Query("SELECT * FROM routine WHERE id = :id")
     abstract fun observe(id: Long): Flow<RoutineWithExercises?>
 
+    @Query("SELECT * FROM routine WHERE id = :id")
+    abstract suspend fun getRoutine(id: Long): RoutineEntity?
+
+    @Query("DELETE FROM routine_exercise WHERE routineId = :routineId")
+    abstract suspend fun deleteExercisesOf(routineId: Long)
+
     /** Creates a routine with its exercises in the given order. Each pair is (exerciseId, targetSets). */
     @Transaction
     open suspend fun createRoutine(name: String, exercises: List<Pair<Long, Int?>>): Long {
         val routineId = insertRoutine(RoutineEntity(name = name))
+        insertExercises(routineId, exercises)
+        return routineId
+    }
+
+    /**
+     * Gives routine [id] a new [name] and replaces its exercises with [exercises] (exerciseId,
+     * targetSets pairs, in order). All or nothing. Returns false, changing nothing, if the routine is gone.
+     */
+    @Transaction
+    open suspend fun updateRoutine(id: Long, name: String, exercises: List<Pair<Long, Int?>>): Boolean {
+        if (getRoutine(id) == null) return false
+        rename(id, name)
+        deleteExercisesOf(id)
+        insertExercises(id, exercises)
+        return true
+    }
+
+    private suspend fun insertExercises(routineId: Long, exercises: List<Pair<Long, Int?>>) {
         exercises.forEachIndexed { index, (exerciseId, targetSets) ->
             insertRoutineExercise(
                 RoutineExerciseEntity(
@@ -49,6 +73,5 @@ abstract class RoutineDao {
                 ),
             )
         }
-        return routineId
     }
 }

@@ -10,8 +10,6 @@
     <string name="nav_settings">Settings</string>
 
     <!-- Empty states -->
-    <string name="workouts_empty_title">No workouts yet</string>
-    <string name="workouts_empty_body">Tap Start workout to log your first session.</string>
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_body">Finished workouts appear here in a calendar and a list.</string>
     <string name="progress_empty_title">Nothing to chart yet</string>
@@ -30,6 +28,39 @@
         <item quantity="one">%d set</item>
         <item quantity="other">%d sets</item>
     </plurals>
+
+    <!-- Routines -->
+    <string name="routines_title">Routines</string>
+    <string name="routines_new">New routine</string>
+    <string name="routines_empty_title">No routines yet</string>
+    <string name="routines_empty_body">Create a routine for a workout you repeat, then start it in one tap. You can also save a logged workout as a routine from its menu.</string>
+    <string name="routine_start">Start</string>
+    <string name="routine_start_cd">Start %1$s</string>
+    <string name="routine_start_blocked">Finish or discard your current workout to start a routine.</string>
+    <string name="routine_editor_title_new">New routine</string>
+    <string name="routine_editor_title_edit">Edit routine</string>
+    <string name="routine_name_label">Routine name</string>
+    <string name="routine_name_error">Enter a name for the routine</string>
+    <string name="routine_exercises_hint">No exercises yet. Add the exercises you do in this routine.</string>
+    <string name="routine_exercises_error">Add at least one exercise</string>
+    <string name="routine_target_sets_label">Sets</string>
+    <string name="routine_sets_fewer">Fewer sets for %1$s</string>
+    <string name="routine_sets_more">More sets for %1$s</string>
+    <string name="routine_move_up">Move %1$s up</string>
+    <string name="routine_move_down">Move %1$s down</string>
+    <string name="routine_remove_exercise">Remove %1$s</string>
+    <string name="routine_more">More routine options</string>
+    <string name="routine_delete">Delete routine</string>
+    <string name="routine_delete_title">Delete routine?</string>
+    <string name="routine_delete_message">\"%1$s\" will be deleted. Workouts you already logged from it are kept.</string>
+    <string name="routine_discard_title">Discard changes?</string>
+    <string name="routine_discard_message">Your changes to this routine have not been saved.</string>
+    <string name="routine_discard_confirm">Discard</string>
+    <string name="routine_not_found">Routine not found</string>
+    <string name="routine_not_found_body">It may have been deleted.</string>
+    <string name="workout_save_as_routine">Save as routine</string>
+    <string name="workout_save_as_routine_title">Save as routine</string>
+    <string name="workout_saved_as_routine">Saved as a routine</string>
 
     <!-- Body weight -->
     <string name="body_log_weight">Log weight</string>

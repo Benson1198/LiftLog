@@ -118,7 +118,8 @@ abstract class WorkoutDao {
     }
 
     /**
-     * Creates a workout and one (empty) exercise entry per routine exercise, in routine order.
+     * Creates a workout with one exercise entry per routine exercise, in routine order, each
+     * holding its target number of empty working sets (0 kg, 0 reps, not done) for the user to fill in.
      * If a workout is already in progress, nothing is created and its id is returned.
      */
     @Transaction
@@ -129,13 +130,16 @@ abstract class WorkoutDao {
         getActiveWorkoutId()?.let { return it }
         val workoutId = insertWorkout(workout)
         routineExercises.sortedBy { it.position }.forEachIndexed { index, routineExercise ->
-            insertWorkoutExercise(
+            val entryId = insertWorkoutExercise(
                 WorkoutExerciseEntity(
                     workoutId = workoutId,
                     exerciseId = routineExercise.exerciseId,
                     position = index,
                 ),
             )
+            repeat(routineExercise.targetSets ?: 0) {
+                addSetAtEnd(entryId, weightKg = 0.0, reps = 0, isWarmup = false, note = null)
+            }
         }
         return workoutId
     }

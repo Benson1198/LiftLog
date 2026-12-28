@@ -6,6 +6,7 @@ import com.liftlog.app.data.db.createEmptyInMemoryDatabase
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.RoutineRules
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -242,7 +243,93 @@ class RepositoryTest {
 
         val workout = workouts.observeWorkout(workoutId).first()!!
         assertEquals(routineId, workout.routineId)
+        assertEquals("The workout is named after the routine", "Upper", workout.name)
         assertEquals(listOf("Row", "Bench"), workout.exercises.map { it.exercise.name })
+        // Each exercise starts with its target number of empty working sets to fill in.
+        workout.exercises.forEach { entry ->
+            assertEquals(3, entry.sets.size)
+            assertTrue(entry.sets.all { it.weightKg == 0.0 && it.reps == 0 && !it.isWarmup && !it.isCompleted })
+        }
+    }
+
+    @Test
+    fun anExerciseWithoutATargetStartsWithNoSets() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val routineId = routines.createRoutine("Open", listOf(bench to null))
+
+        val workout = workouts.observeWorkout(workouts.startWorkoutFromRoutine(routineId, today)).first()!!
+
+        assertTrue(workout.exercises.single().sets.isEmpty())
+    }
+
+    @Test
+    fun startingARoutineWhileAWorkoutIsInProgressChangesNothing() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val routineId = routines.createRoutine("Push", listOf(bench to 3))
+        val activeId = workouts.startWorkout(today)
+
+        val returned = workouts.startWorkoutFromRoutine(routineId, today)
+
+        assertEquals(activeId, returned)
+        val active = workouts.observeWorkout(activeId).first()!!
+        assertTrue("The running workout is left as it was", active.exercises.isEmpty())
+        assertEquals(1, workouts.observeWorkoutsBetween(today, today).first().size)
+    }
+
+    @Test
+    fun startingADeletedRoutineStartsABlankWorkout() = runTest {
+        val routineId = routines.createRoutine("Gone", emptyList())
+        routines.deleteRoutine(routineId)
+
+        val workout = workouts.observeWorkout(workouts.startWorkoutFromRoutine(routineId, today)).first()!!
+
+        assertNull(workout.routineId)
+        assertNull(workout.name)
+        assertTrue(workout.exercises.isEmpty())
+    }
+
+    @Test
+    fun deletingARoutineKeepsTheWorkoutsStartedFromIt() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val routineId = routines.createRoutine("Push", listOf(bench to 2))
+        val workoutId = workouts.startWorkoutFromRoutine(routineId, today)
+
+        routines.deleteRoutine(routineId)
+
+        val workout = workouts.observeWorkout(workoutId).first()!!
+        assertEquals("Push", workout.name)
+        assertNull(workout.routineId)
+        assertEquals(2, workout.exercises.single().sets.size)
+    }
+
+    @Test
+    fun routineFromWorkoutCapsTargetSetsAtTheEditorLimit() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val workoutId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(workoutId, bench)
+        repeat(RoutineRules.MAX_TARGET_SETS + 5) { workouts.addSet(entry, 60.0, 5) }
+
+        val routineId = routines.createRoutineFromWorkout(workoutId, "Volume")!!
+
+        val saved = routines.observeRoutine(routineId).first()!!
+        assertEquals(RoutineRules.MAX_TARGET_SETS, saved.exercises.single().targetSets)
+    }
+
+    @Test
+    fun updatingARoutineReplacesItsNameAndExercises() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val row = exercises.createCustomExercise("Row", MuscleGroup.BACK, Equipment.BARBELL)
+        val routineId = routines.createRoutine("Upper", listOf(bench to 3, row to 3))
+
+        val updated = routines.updateRoutine(routineId, "  Pull  ", listOf(row to 5))
+
+        assertTrue(updated)
+        val routine = routines.observeRoutine(routineId).first()!!
+        assertEquals("Pull", routine.name)
+        assertEquals(listOf("Row"), routine.exercises.map { it.exercise.name })
+        assertEquals(listOf(5), routine.exercises.map { it.targetSets })
+        assertFalse("A routine that is gone is not recreated", routines.updateRoutine(999_999L, "Ghost", listOf(row to 3)))
+        assertEquals(1, routines.observeRoutines().first().size)
     }
 
     @Test

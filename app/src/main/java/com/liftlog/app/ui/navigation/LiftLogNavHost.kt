@@ -16,6 +16,8 @@ import com.liftlog.app.ui.body.BodyScreen
 import com.liftlog.app.ui.exercises.ExerciseLibraryScreen
 import com.liftlog.app.ui.history.HistoryScreen
 import com.liftlog.app.ui.progress.ProgressScreen
+import com.liftlog.app.ui.routines.RoutineEditorScreen
+import com.liftlog.app.ui.routines.RoutineEditorViewModel
 import com.liftlog.app.ui.settings.SettingsScreen
 import com.liftlog.app.ui.workouts.ActiveWorkoutScreen
 import com.liftlog.app.ui.workouts.ActiveWorkoutViewModel
@@ -31,7 +33,11 @@ object Routes {
 
     fun workout(workoutId: Long) = "workout/$workoutId"
 
-    /** Key the exercise picker uses to hand its choice back to the workout screen. */
+    const val ROUTINE = "routine/{${RoutineEditorViewModel.ARG_ROUTINE_ID}}"
+
+    fun routine(routineId: Long) = "routine/$routineId"
+
+    /** Key the exercise picker uses to hand its choice back to the workout or routine screen below it. */
     const val KEY_PICKED_EXERCISE = "pickedExerciseId"
 }
 
@@ -53,6 +59,7 @@ fun LiftLogNavHost(
             WorkoutsScreen(
                 onOpenExercises = { navController.navigate(Routes.EXERCISES) },
                 onOpenWorkout = { workoutId -> navController.openWorkout(workoutId) },
+                onOpenRoutine = { routineId -> navController.openRoutine(routineId) },
             )
         }
         composable(TopLevelDestination.HISTORY.route) {
@@ -79,6 +86,20 @@ fun LiftLogNavHost(
                 onPickedExerciseHandled = { entry.savedStateHandle[Routes.KEY_PICKED_EXERCISE] = null },
             )
         }
+        composable(
+            route = Routes.ROUTINE,
+            arguments = listOf(navArgument(RoutineEditorViewModel.ARG_ROUTINE_ID) { type = NavType.LongType }),
+        ) { entry ->
+            val pickedExerciseId by entry.savedStateHandle
+                .getStateFlow<Long?>(Routes.KEY_PICKED_EXERCISE, null)
+                .collectAsStateWithLifecycle()
+            RoutineEditorScreen(
+                onBack = { navController.popBackStack() },
+                onAddExercise = { navController.navigate(Routes.EXERCISE_PICKER) },
+                pickedExerciseId = pickedExerciseId,
+                onPickedExerciseHandled = { entry.savedStateHandle[Routes.KEY_PICKED_EXERCISE] = null },
+            )
+        }
         composable(Routes.EXERCISE_PICKER) {
             ExerciseLibraryScreen(
                 onBack = { navController.popBackStack() },
@@ -97,4 +118,9 @@ fun LiftLogNavHost(
 /** Opens a workout; a repeated tap on the same item does not stack a second copy of the screen. */
 private fun NavHostController.openWorkout(workoutId: Long) {
     navigate(Routes.workout(workoutId)) { launchSingleTop = true }
+}
+
+/** Opens the routine editor ([RoutineEditorViewModel.NEW_ROUTINE_ID] for a new routine); repeated taps do not stack it. */
+private fun NavHostController.openRoutine(routineId: Long) {
+    navigate(Routes.routine(routineId)) { launchSingleTop = true }
 }

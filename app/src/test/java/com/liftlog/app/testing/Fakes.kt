@@ -1,15 +1,23 @@
 package com.liftlog.app.testing
 
 import com.liftlog.app.data.repository.Clock
+import com.liftlog.app.domain.model.Equipment
+import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.ExerciseFilter
+import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.model.WeightUnit
+import com.liftlog.app.domain.repository.ExerciseRepository
+import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /** A clock the test controls: [now] for timestamps and [todayDate] for "today". */
 class FakeClock(
@@ -34,6 +42,61 @@ class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : Settings
     override suspend fun setWeightUnit(unit: WeightUnit) {
         this.unit.value = unit
     }
+}
+
+/** In-memory routines that record what the ViewModel under test asked for. */
+class FakeRoutineRepository(initial: List<Routine> = emptyList()) : RoutineRepository {
+    val routines = MutableStateFlow(initial)
+
+    data class Saved(val id: Long?, val name: String, val exercises: List<Pair<Long, Int?>>)
+
+    /** Every createRoutine (id null) and updateRoutine call, in order. */
+    val saves = mutableListOf<Saved>()
+    val deleted = mutableListOf<Long>()
+    val savedFromWorkout = mutableListOf<Pair<Long, String>>()
+    var createFromWorkoutResult: Long? = 99L
+    var updateResult = true
+
+    override fun observeRoutines(): Flow<List<Routine>> = routines
+
+    override fun observeRoutine(id: Long): Flow<Routine?> = routines.map { list -> list.firstOrNull { it.id == id } }
+
+    override suspend fun createRoutine(name: String, exercises: List<Pair<Long, Int?>>): Long {
+        saves += Saved(id = null, name = name, exercises = exercises)
+        return 100L + saves.size
+    }
+
+    override suspend fun createRoutineFromWorkout(workoutId: Long, name: String): Long? {
+        savedFromWorkout += workoutId to name
+        return createFromWorkoutResult
+    }
+
+    override suspend fun updateRoutine(id: Long, name: String, exercises: List<Pair<Long, Int?>>): Boolean {
+        saves += Saved(id = id, name = name, exercises = exercises)
+        return updateResult
+    }
+
+    override suspend fun renameRoutine(id: Long, name: String) = Unit
+
+    override suspend fun deleteRoutine(id: Long) {
+        deleted += id
+    }
+}
+
+/** Serves a fixed set of exercises; creating, editing or deleting them is not needed by the tests using it. */
+class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseRepository {
+    override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> = MutableStateFlow(all)
+
+    override suspend fun getExercise(id: Long): Exercise? = all.firstOrNull { it.id == id }
+
+    override suspend fun nameExists(name: String, excludeId: Long?): Boolean = error("Not used by this test")
+
+    override suspend fun createCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment): Long =
+        error("Not used by this test")
+
+    override suspend fun updateCustomExercise(exercise: Exercise): Unit = error("Not used by this test")
+
+    override suspend fun deleteCustomExercise(id: Long): Boolean = error("Not used by this test")
 }
 
 /** Base for fakes that only need a few workout methods; everything else fails loudly if called. */
