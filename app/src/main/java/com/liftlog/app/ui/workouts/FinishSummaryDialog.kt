@@ -114,7 +114,7 @@ fun FinishSummaryDialog(
 internal fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.medium)
             .padding(Spacing.Medium - 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

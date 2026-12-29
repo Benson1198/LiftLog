@@ -13,7 +13,13 @@ A native Android workout logger in the style of FitNotes, with a Material 3 UI, 
 - **Personal records**: heaviest weight, best estimated 1RM and most reps at a weight are detected as you tick sets, with a "NEW PR" chip.
 - **Rest timer**: a countdown starts when you tick a set, with -15 / +15 / Skip and a vibration alert.
 - **Backup and restore**: export everything to one JSON file and restore it, through the system file picker.
-- **Settings**: theme, dynamic color, kg / lb, workout time (off by default), rest timer.
+- **Last time**: each exercise shows what you did last time, and new sets start from those numbers.
+- **Quick starts**: a "This week" card (workouts, sets, week streak), **Repeat last workout**, a Recent strip and search when choosing an exercise.
+- **Exercise page**: tap an exercise (in the library, or its name during a workout) for personal bests, a trend chart and every workout it was in, for strength and cardio.
+- **Finish summary and undo**: a "Workout complete" summary with any records, and an Undo for a deleted set.
+- **Muscle groups**: colored badges and icons, and rename or delete the groups you added.
+- **Welcome screen** on first launch (unit and theme).
+- **Settings**: theme, dynamic color, kg / lb, workout time (off by default), rest timer. Includes a **True black dark theme** option for OLED screens.
 
 Only sets that are ticked as done count toward volume, set counts, History, Progress and personal records. A copied workout starts with its sets un-ticked, so it adds nothing until you tick them. Weights are stored in kg and converted for display.
 
@@ -57,6 +63,7 @@ Note: the first launch after every install is slow (up to about 30 seconds on an
 Open the **Settings** tab, **Appearance** section:
 
 - **Theme**: System default (the default), Light or Dark. The choice is saved and survives restarts.
+- **True black dark theme**: off by default. Makes the dark theme's background pure black (it has no effect in light mode).
 - **Dynamic color** (Android 12 and up only): off by default. When on, the app takes its colors from your wallpaper. When off, the LiftLog palette is used, and that palette is also what Android 11 and below always get.
 
 Success green, warm-up amber, the PR chip and similar accents are fixed colors and do not change with dynamic color.
@@ -78,7 +85,7 @@ $env:ANDROID_SERIAL = 'emulator-5554'   # pin the device, see the warning below
 
 **Warning:** `connectedDebugAndroidTest` runs on every connected device and uninstalls the app from each one afterwards, which erases the app's data. Always pin a single emulator with `ANDROID_SERIAL` (check `adb devices`) and never leave your own phone connected while you run it.
 
-Current results: 258 JVM tests and 108 device tests, all passing.
+Current results: 302 JVM tests and 116 device tests, all passing.
 
 ## Backup format
 
