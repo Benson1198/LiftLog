@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liftlog.app.domain.model.RestTimerRules
+import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.WeightUnit
 import java.io.File
@@ -61,6 +63,25 @@ class DataStoreSettingsRepositoryTest {
 
         repository.setWeightUnit(WeightUnit.KG)
         assertEquals(WeightUnit.KG, repository.weightUnit.first())
+    }
+
+    @Test
+    fun restTimerDefaultsToOnAt90SecondsAndIsSavedAndReadBack() = runTest {
+        assertEquals(RestTimerSettings(enabled = true, seconds = 90), repository.restTimer.first())
+
+        repository.setRestTimerEnabled(false)
+        repository.setRestSeconds(120)
+
+        assertEquals(RestTimerSettings(enabled = false, seconds = 120), repository.restTimer.first())
+    }
+
+    @Test
+    fun restSecondsAreKeptWithinTheAllowedRange() = runTest {
+        repository.setRestSeconds(1)
+        assertEquals(RestTimerRules.MIN_SECONDS, repository.restTimer.first().seconds)
+
+        repository.setRestSeconds(100_000)
+        assertEquals(RestTimerRules.MAX_SECONDS, repository.restTimer.first().seconds)
     }
 
     @Test

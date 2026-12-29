@@ -6,6 +6,8 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.RestTimerRules
+import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.Workout
@@ -16,6 +18,8 @@ import com.liftlog.app.domain.repository.PersonalRecordRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
+import com.liftlog.app.domain.timer.RestTimer
+import com.liftlog.app.domain.timer.RestTimerState
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,12 +41,43 @@ class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : Settings
     override val dynamicColor: Flow<Boolean> = MutableStateFlow(false)
     override val weightUnit: Flow<WeightUnit> = unit
 
+    val rest = MutableStateFlow(RestTimerSettings())
+    override val restTimer: Flow<RestTimerSettings> = rest
+
+    override suspend fun setRestTimerEnabled(enabled: Boolean) {
+        rest.value = rest.value.copy(enabled = enabled)
+    }
+
+    override suspend fun setRestSeconds(seconds: Int) {
+        rest.value = rest.value.copy(seconds = RestTimerRules.clampSeconds(seconds))
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) = Unit
 
     override suspend fun setDynamicColor(enabled: Boolean) = Unit
 
     override suspend fun setWeightUnit(unit: WeightUnit) {
         this.unit.value = unit
+    }
+}
+
+/** A rest timer that only records what it was asked to do; tests set [state] to simulate time passing. */
+class FakeRestTimer : RestTimer {
+    override val state = MutableStateFlow<RestTimerState>(RestTimerState.Idle)
+    val started = mutableListOf<Int>()
+    val adjustments = mutableListOf<Int>()
+    var stopCount = 0
+
+    override fun start(seconds: Int) {
+        started += seconds
+    }
+
+    override fun adjust(deltaSeconds: Int) {
+        adjustments += deltaSeconds
+    }
+
+    override fun stop() {
+        stopCount++
     }
 }
 

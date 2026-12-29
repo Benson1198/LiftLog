@@ -162,6 +162,24 @@
     <string name="set_note_hint">Note</string>
     <string name="set_add">Add set</string>
 
+    <!-- Rest timer -->
+    <string name="rest_label">Rest</string>
+    <string name="rest_less">−%1$d</string>
+    <string name="rest_more">+%1$d</string>
+    <string name="rest_less_cd">Subtract %1$d seconds from the rest</string>
+    <string name="rest_more_cd">Add %1$d seconds to the rest</string>
+    <string name="rest_skip">Skip</string>
+    <string name="rest_dismiss">Dismiss</string>
+    <string name="rest_over">Rest over</string>
+    <string name="rest_ring_cd">Rest time left %1$s</string>
+    <string name="settings_section_rest">Rest timer</string>
+    <string name="settings_rest_enabled_title">Rest timer</string>
+    <string name="settings_rest_enabled_summary">Start a countdown when you tick a set, and vibrate when it ends.</string>
+    <string name="settings_rest_time_title">Default rest time</string>
+    <string name="settings_rest_time_value">%1$d s</string>
+    <string name="settings_rest_time_less_cd">Shorter default rest time</string>
+    <string name="settings_rest_time_more_cd">Longer default rest time</string>
+
     <!-- Personal records -->
     <string name="pr_chip_new">NEW PR</string>
     <string name="pr_chip">PR</string>

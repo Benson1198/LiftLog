@@ -23,10 +23,12 @@ class SettingsViewModel @Inject constructor(
         settings.themeMode,
         settings.dynamicColor,
         settings.weightUnit,
-    ) { themeMode, dynamicColor, weightUnit ->
+        settings.restTimer,
+    ) { themeMode, dynamicColor, weightUnit, restTimer ->
         SettingsUiState.Content(
             appearance = AppearanceSettings(themeMode, dynamicColor),
             weightUnit = weightUnit,
+            restTimer = restTimer,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -44,6 +46,16 @@ class SettingsViewModel @Inject constructor(
 
     fun onWeightUnitSelected(unit: WeightUnit) {
         viewModelScope.launch { settings.setWeightUnit(unit) }
+    }
+
+    fun onRestTimerEnabledChanged(enabled: Boolean) {
+        viewModelScope.launch { settings.setRestTimerEnabled(enabled) }
+    }
+
+    /** Moves the default rest time by [deltaSeconds] (one step per tap), within the allowed range. */
+    fun onRestSecondsStep(deltaSeconds: Int) {
+        val current = (uiState.value as? SettingsUiState.Content)?.restTimer?.seconds ?: return
+        viewModelScope.launch { settings.setRestSeconds(current + deltaSeconds) }
     }
 
     private companion object {

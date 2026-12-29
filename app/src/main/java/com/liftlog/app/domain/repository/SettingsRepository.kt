@@ -1,5 +1,6 @@
 package com.liftlog.app.domain.repository
 
+import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.WeightUnit
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +13,14 @@ interface SettingsRepository {
 
     /** Unit weights are shown and typed in. Kilograms by default. */
     val weightUnit: Flow<WeightUnit>
+
+    /** Rest timer on/off (on by default) and its default length (90 seconds by default). */
+    val restTimer: Flow<RestTimerSettings>
+
+    suspend fun setRestTimerEnabled(enabled: Boolean)
+
+    /** Saves the default rest time, limited to the allowed range. */
+    suspend fun setRestSeconds(seconds: Int)
 
     suspend fun setThemeMode(mode: ThemeMode)
 

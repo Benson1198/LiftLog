@@ -69,6 +69,7 @@ fun ActiveWorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val elapsedMillis = viewModel.elapsedMillis.collectAsStateWithLifecycle()
+    val restState = viewModel.restState.collectAsStateWithLifecycle()
 
     LaunchedEffect(pickedExerciseId) {
         pickedExerciseId?.let { exerciseId ->
@@ -92,6 +93,7 @@ fun ActiveWorkoutScreen(
         is ActiveWorkoutUiState.Content -> ActiveWorkoutContent(
             state = state,
             elapsedMillis = elapsedMillis,
+            restState = restState,
             viewModel = viewModel,
             onBack = onBack,
             onAddExercise = onAddExercise,
@@ -113,6 +115,7 @@ private sealed interface WorkoutDialog {
 private fun ActiveWorkoutContent(
     state: ActiveWorkoutUiState.Content,
     elapsedMillis: State<Long>,
+    restState: State<RestTimerUiState>,
     viewModel: ActiveWorkoutViewModel,
     onBack: () -> Unit,
     onAddExercise: () -> Unit,
@@ -137,6 +140,16 @@ private fun ActiveWorkoutContent(
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            // Only for a workout in progress; the countdown is app-wide but means nothing on a finished one.
+            if (!workout.isFinished) {
+                RestTimerBar(
+                    state = restState.value,
+                    onAdjust = viewModel::onRestAdjust,
+                    onSkip = viewModel::onRestSkip,
+                )
+            }
+        },
         topBar = {
             LiftLogTopBar(
                 title = stringResource(

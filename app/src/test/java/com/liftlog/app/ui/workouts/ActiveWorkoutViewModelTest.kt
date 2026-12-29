@@ -7,6 +7,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.Workout
@@ -14,8 +15,10 @@ import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
+import com.liftlog.app.domain.timer.RestTimerState
 import com.liftlog.app.testing.FakeClock
 import com.liftlog.app.testing.FakePersonalRecordRepository
+import com.liftlog.app.testing.FakeRestTimer
 import com.liftlog.app.testing.FakeRoutineRepository
 import com.liftlog.app.testing.FakeSettingsRepository
 import java.time.LocalDate
@@ -155,6 +158,7 @@ class ActiveWorkoutViewModelTest {
     private lateinit var repository: FakeWorkoutRepository
     private lateinit var routines: FakeRoutineRepository
     private lateinit var personalRecords: FakePersonalRecordRepository
+    private lateinit var restTimer: FakeRestTimer
     private lateinit var settings: FakeSettingsRepository
     private lateinit var clock: FakeClock
     private lateinit var savedState: SavedStateHandle
@@ -169,7 +173,8 @@ class ActiveWorkoutViewModelTest {
         savedState = SavedStateHandle(mapOf(ActiveWorkoutViewModel.ARG_WORKOUT_ID to WORKOUT_ID))
         routines = FakeRoutineRepository()
         personalRecords = FakePersonalRecordRepository()
-        viewModel = ActiveWorkoutViewModel(savedState, repository, routines, personalRecords, settings, clock)
+        restTimer = FakeRestTimer()
+        viewModel = ActiveWorkoutViewModel(savedState, repository, routines, personalRecords, settings, restTimer, clock)
     }
 
     @After
@@ -179,6 +184,7 @@ class ActiveWorkoutViewModelTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         backgroundScope.launch(dispatcher) { viewModel.uiState.collect() }
         backgroundScope.launch(dispatcher) { viewModel.elapsedMillis.collect() }
+        backgroundScope.launch(dispatcher) { viewModel.restState.collect() }
     }
 
     private fun sets(): List<WorkoutSet> = repository.workout.value!!.exercises.single().sets
@@ -344,6 +350,97 @@ class ActiveWorkoutViewModelTest {
         viewModel.onToggleCompleted(sets().single())
         assertNull(sets().single().completedAt)
         assertEquals(id, sets().single().id)
+    }
+
+    @Test
+    fun `ticking a set starts the rest countdown with the default rest time`() = runTest {
+        collectAll()
+        settings.rest.value = RestTimerSettings(enabled = true, seconds = 120)
+        repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onToggleCompleted(sets().single())
+
+        assertEquals(listOf(120), restTimer.started)
+    }
+
+    @Test
+    fun `unticking a set does not start or stop the countdown`() = runTest {
+        collectAll()
+        repository.addSet(benchEntryId, 80.0, 8)
+        viewModel.onToggleCompleted(sets().single())
+        restTimer.started.clear()
+
+        viewModel.onToggleCompleted(sets().single())
+
+        assertTrue(restTimer.started.isEmpty())
+        assertEquals(0, restTimer.stopCount)
+    }
+
+    @Test
+    fun `with the rest timer switched off ticking a set starts nothing`() = runTest {
+        collectAll()
+        settings.rest.value = RestTimerSettings(enabled = false, seconds = 90)
+        repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onToggleCompleted(sets().single())
+
+        assertTrue(restTimer.started.isEmpty())
+        assertNotNull("the set is still ticked", sets().single().completedAt)
+    }
+
+    @Test
+    fun `ticking a set of a finished workout does not start the countdown`() = runTest {
+        repository.workout.value = emptyWorkout.copy(endedAt = 7_500L)
+        collectAll()
+        repository.addSet(benchEntryId, 80.0, 8)
+
+        viewModel.onToggleCompleted(sets().single())
+
+        assertTrue(restTimer.started.isEmpty())
+    }
+
+    @Test
+    fun `finishing the workout cancels the countdown`() = runTest {
+        collectAll()
+        viewModel.onFinish { }
+        assertEquals(1, restTimer.stopCount)
+    }
+
+    @Test
+    fun `discarding the workout cancels the countdown`() = runTest {
+        collectAll()
+        viewModel.onDiscard { }
+        assertEquals(1, restTimer.stopCount)
+    }
+
+    @Test
+    fun `the rest buttons are passed to the timer`() = runTest {
+        collectAll()
+
+        viewModel.onRestAdjust(15)
+        viewModel.onRestAdjust(-15)
+        viewModel.onRestSkip()
+
+        assertEquals(listOf(15, -15), restTimer.adjustments)
+        assertEquals(1, restTimer.stopCount)
+    }
+
+    @Test
+    fun `the rest bar follows the timer state`() = runTest {
+        clock.now = 10_000L
+        collectAll()
+        assertEquals(RestTimerUiState.Hidden, viewModel.restState.value)
+
+        restTimer.state.value = RestTimerState.Running(endsAtMillis = 40_000L, totalMillis = 60_000L)
+        val running = viewModel.restState.value as RestTimerUiState.Running
+        assertEquals(30_000L, running.remainingMillis)
+        assertEquals(0.5f, running.fractionLeft, 0.0001f)
+
+        restTimer.state.value = RestTimerState.Finished
+        assertEquals(RestTimerUiState.Finished, viewModel.restState.value)
+
+        restTimer.state.value = RestTimerState.Idle
+        assertEquals(RestTimerUiState.Hidden, viewModel.restState.value)
     }
 
     @Test

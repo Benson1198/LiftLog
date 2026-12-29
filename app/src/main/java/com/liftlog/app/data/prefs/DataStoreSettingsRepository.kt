@@ -5,7 +5,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.liftlog.app.domain.model.RestTimerRules
+import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.repository.SettingsRepository
@@ -38,6 +41,23 @@ class DataStoreSettingsRepository @Inject constructor(
         .map { prefs -> WeightUnit.entries.firstOrNull { it.name == prefs[KEY_WEIGHT_UNIT] } ?: WeightUnit.KG }
         .distinctUntilChanged()
 
+    override val restTimer: Flow<RestTimerSettings> = preferences
+        .map { prefs ->
+            RestTimerSettings(
+                enabled = prefs[KEY_REST_ENABLED] ?: RestTimerRules.DEFAULT_ENABLED,
+                seconds = RestTimerRules.clampSeconds(prefs[KEY_REST_SECONDS] ?: RestTimerRules.DEFAULT_SECONDS),
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setRestTimerEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_REST_ENABLED] = enabled }
+    }
+
+    override suspend fun setRestSeconds(seconds: Int) {
+        dataStore.edit { prefs -> prefs[KEY_REST_SECONDS] = RestTimerRules.clampSeconds(seconds) }
+    }
+
     override suspend fun setWeightUnit(unit: WeightUnit) {
         dataStore.edit { prefs -> prefs[KEY_WEIGHT_UNIT] = unit.name }
     }
@@ -55,5 +75,7 @@ class DataStoreSettingsRepository @Inject constructor(
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        private val KEY_REST_ENABLED = booleanPreferencesKey("rest_timer_enabled")
+        private val KEY_REST_SECONDS = intPreferencesKey("rest_timer_seconds")
     }
 }

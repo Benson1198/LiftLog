@@ -14,6 +14,8 @@ import com.liftlog.app.domain.repository.PersonalRecordRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
+import com.liftlog.app.domain.timer.RestTimer
+import com.liftlog.app.domain.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -40,6 +42,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val routines: RoutineRepository,
     personalRecords: PersonalRecordRepository,
     private val settings: SettingsRepository,
+    private val restTimer: RestTimer,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -79,6 +82,23 @@ class ActiveWorkoutViewModel @Inject constructor(
             initialValue = 0L,
         )
 
+    /** The rest countdown, ticking a few times a second while it runs. Separate from [uiState] on purpose. */
+    val restState: StateFlow<RestTimerUiState> = restTimer.state
+        .flatMapLatest { state -> restUiFlow(state) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = RestTimerUiState.Hidden,
+        )
+
+    // --- Rest timer ---------------------------------------------------------------------------
+
+    /** Adds or removes seconds on the running countdown (the +/- buttons). */
+    fun onRestAdjust(deltaSeconds: Int) = restTimer.adjust(deltaSeconds)
+
+    /** Skips the countdown, or dismisses the "rest over" bar. */
+    fun onRestSkip() = restTimer.stop()
+
     // --- Workout ------------------------------------------------------------------------------
 
     fun onRename(name: String) = updateDetails { w -> Triple(name, w.note, w.date) }
@@ -92,6 +112,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun onFinish(onDone: () -> Unit) {
         if (leaving) return
         leaving = true
+        restTimer.stop()
         viewModelScope.launch {
             workouts.finishWorkout(workoutId)
             onDone()
@@ -102,6 +123,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun onDiscard(onDone: () -> Unit) {
         if (leaving) return
         leaving = true
+        restTimer.stop()
         viewModelScope.launch {
             workouts.deleteWorkout(workoutId)
             onDone()
@@ -179,8 +201,20 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch { workouts.setSetWarmup(set.id, !set.isWarmup) }
     }
 
+    /**
+     * Ticks or unticks a set. Ticking a set of a workout in progress starts the rest countdown
+     * (if the rest timer is switched on); unticking leaves a running countdown alone.
+     */
     fun onToggleCompleted(set: WorkoutSet) {
-        viewModelScope.launch { workouts.setSetCompleted(set.id, !set.isCompleted) }
+        val completing = !set.isCompleted
+        val inProgress = (uiState.value as? ActiveWorkoutUiState.Content)?.workout?.isFinished == false
+        viewModelScope.launch {
+            workouts.setSetCompleted(set.id, completing)
+            if (completing && inProgress) {
+                val rest = settings.restTimer.first()
+                if (rest.enabled) restTimer.start(rest.seconds)
+            }
+        }
     }
 
     fun onSaveSetNote(setId: Long, note: String) {
@@ -208,6 +242,18 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch { workouts.updateWorkoutDetails(workoutId, name, note, date) }
     }
 
+    private fun restUiFlow(state: RestTimerState): Flow<RestTimerUiState> = when (state) {
+        RestTimerState.Idle -> flowOf(RestTimerUiState.Hidden)
+        RestTimerState.Finished -> flowOf(RestTimerUiState.Finished)
+        is RestTimerState.Running -> flow {
+            while (true) {
+                val remaining = (state.endsAtMillis - clock.nowMillis()).coerceAtLeast(0L)
+                emit(RestTimerUiState.Running(remaining, state.totalMillis))
+                delay(REST_TICK_MILLIS)
+            }
+        }
+    }
+
     private fun elapsedFlow(workout: Workout): Flow<Long> {
         val endedAt = workout.endedAt
         return if (endedAt != null) {
@@ -228,5 +274,6 @@ class ActiveWorkoutViewModel @Inject constructor(
 
         private const val STOP_TIMEOUT_MILLIS = 5_000L
         private const val TICK_MILLIS = 1_000L
+        private const val REST_TICK_MILLIS = 250L
     }
 }
