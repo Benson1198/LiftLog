@@ -10,19 +10,19 @@ import com.liftlog.app.domain.model.Equipment.KETTLEBELL
 import com.liftlog.app.domain.model.Equipment.MACHINE
 import com.liftlog.app.domain.model.Equipment.OTHER
 import com.liftlog.app.domain.model.MuscleGroup
-import com.liftlog.app.domain.model.MuscleGroup.ABS
-import com.liftlog.app.domain.model.MuscleGroup.BACK
-import com.liftlog.app.domain.model.MuscleGroup.BICEPS
-import com.liftlog.app.domain.model.MuscleGroup.CALVES
-import com.liftlog.app.domain.model.MuscleGroup.CARDIO
-import com.liftlog.app.domain.model.MuscleGroup.CHEST
-import com.liftlog.app.domain.model.MuscleGroup.FOREARMS
-import com.liftlog.app.domain.model.MuscleGroup.FULL_BODY
-import com.liftlog.app.domain.model.MuscleGroup.GLUTES
-import com.liftlog.app.domain.model.MuscleGroup.HAMSTRINGS
-import com.liftlog.app.domain.model.MuscleGroup.QUADS
-import com.liftlog.app.domain.model.MuscleGroup.SHOULDERS
-import com.liftlog.app.domain.model.MuscleGroup.TRICEPS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.ABS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.BACK
+import com.liftlog.app.domain.model.MuscleGroup.Companion.BICEPS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.CALVES
+import com.liftlog.app.domain.model.MuscleGroup.Companion.CARDIO
+import com.liftlog.app.domain.model.MuscleGroup.Companion.CHEST
+import com.liftlog.app.domain.model.MuscleGroup.Companion.FOREARMS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.FULL_BODY
+import com.liftlog.app.domain.model.MuscleGroup.Companion.GLUTES
+import com.liftlog.app.domain.model.MuscleGroup.Companion.HAMSTRINGS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.QUADS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.SHOULDERS
+import com.liftlog.app.domain.model.MuscleGroup.Companion.TRICEPS
 
 data class SeedExercise(
     val name: String,

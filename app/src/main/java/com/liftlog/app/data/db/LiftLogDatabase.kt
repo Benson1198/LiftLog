@@ -11,6 +11,7 @@ import com.liftlog.app.data.db.dao.ProgressDao
 import com.liftlog.app.data.db.dao.RoutineDao
 import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.entity.BodyWeightEntity
+import com.liftlog.app.data.db.entity.CustomMuscleGroupEntity
 import com.liftlog.app.data.db.entity.ExerciseEntity
 import com.liftlog.app.data.db.entity.PersonalRecordEntity
 import com.liftlog.app.data.db.entity.RoutineEntity
@@ -29,8 +30,9 @@ import com.liftlog.app.data.db.entity.WorkoutSetEntity
         RoutineExerciseEntity::class,
         BodyWeightEntity::class,
         PersonalRecordEntity::class,
+        CustomMuscleGroupEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

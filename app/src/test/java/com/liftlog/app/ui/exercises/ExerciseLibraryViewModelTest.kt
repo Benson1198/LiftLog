@@ -1,19 +1,22 @@
 package com.liftlog.app.ui.exercises
 
+import androidx.lifecycle.SavedStateHandle
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.MuscleGroupSummary
 import com.liftlog.app.domain.repository.ExerciseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -27,8 +30,9 @@ import org.junit.Before
 import org.junit.Test
 
 /** In-memory stand-in for the real repository. */
-private class FakeExerciseRepository(initial: List<Exercise>) : ExerciseRepository {
+internal class FakeLibraryRepository(initial: List<Exercise>) : ExerciseRepository {
     val exercises = MutableStateFlow(initial)
+    val customGroups = MutableStateFlow<List<String>>(emptyList())
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0L) + 1
 
     override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> = exercises.map { all ->
@@ -37,6 +41,20 @@ private class FakeExerciseRepository(initial: List<Exercise>) : ExerciseReposito
                 (filter.muscleGroup == null || exercise.muscleGroup == filter.muscleGroup) &&
                 (filter.equipment == null || exercise.equipment == filter.equipment)
         }.sortedBy { it.name.lowercase() }
+    }
+
+    override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> =
+        combine(exercises, customGroups) { all, customNames ->
+            val custom = (customNames.map { MuscleGroup.custom(it) } + all.map { it.muscleGroup }.filterNot { it.isBuiltIn })
+                .distinct()
+            (MuscleGroup.entries + custom).map { group -> MuscleGroupSummary(group, all.count { it.muscleGroup == group }) }
+        }
+
+    override suspend fun addMuscleGroup(name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || customGroups.value.any { it.equals(trimmed, ignoreCase = true) }) return false
+        customGroups.value += trimmed
+        return true
     }
 
     override suspend fun getExercise(id: Long): Exercise? = exercises.value.firstOrNull { it.id == id }
@@ -69,18 +87,23 @@ class ExerciseLibraryViewModelTest {
     private val row = Exercise(3, "Barbell Row", MuscleGroup.BACK, Equipment.BARBELL)
     private val mine = Exercise(4, "My Lift", MuscleGroup.BACK, Equipment.OTHER, isCustom = true)
 
-    private lateinit var repository: FakeExerciseRepository
+    private lateinit var repository: FakeLibraryRepository
     private lateinit var viewModel: ExerciseLibraryViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        repository = FakeExerciseRepository(listOf(row, fly, bench, mine))
-        viewModel = ExerciseLibraryViewModel(repository)
+        repository = FakeLibraryRepository(listOf(row, fly, bench, mine))
+        viewModel = viewModelFor(MuscleGroup.BACK)
     }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModelFor(group: MuscleGroup) = ExerciseLibraryViewModel(
+        SavedStateHandle(mapOf(ExerciseLibraryViewModel.ARG_GROUP_KEY to group.key)),
+        repository,
+    )
 
     /** Keeps the WhileSubscribed state flow active for the duration of a test. */
     private fun TestScope.collectUiState() {
@@ -91,59 +114,84 @@ class ExerciseLibraryViewModelTest {
     private fun content() = viewModel.uiState.value as ExerciseLibraryUiState.Content
 
     @Test
-    fun `groups exercises by muscle group in enum order, sorted by name`() = runTest {
+    fun `shows only the exercises of the screen's muscle group, sorted by name`() = runTest {
         collectUiState()
 
-        val sections = content().sections
-        assertEquals(listOf(MuscleGroup.CHEST, MuscleGroup.BACK), sections.map { it.muscleGroup })
-        assertEquals(listOf("Bench Press", "Dumbbell Fly"), sections[0].exercises.map { it.name })
-        assertEquals(listOf("Barbell Row", "My Lift"), sections[1].exercises.map { it.name })
+        assertEquals(MuscleGroup.BACK, content().group)
+        assertEquals(listOf("Barbell Row", "My Lift"), content().exercises.map { it.name })
     }
 
     @Test
-    fun `search narrows the list and an empty result has no sections`() = runTest {
+    fun `a custom muscle group lists the exercises filed under it`() = runTest {
+        val neck = MuscleGroup.custom("Neck")
+        repository.exercises.value += Exercise(9, "Neck Curl", neck, Equipment.OTHER, isCustom = true)
+        viewModel = viewModelFor(neck)
+        collectUiState()
+
+        assertEquals(neck, content().group)
+        assertEquals(listOf("Neck Curl"), content().exercises.map { it.name })
+    }
+
+    @Test
+    fun `an empty group is an empty list without an active filter`() = runTest {
+        viewModel = viewModelFor(MuscleGroup.custom("Neck"))
+        collectUiState()
+
+        assertTrue(content().exercises.isEmpty())
+        assertFalse(content().hasActiveFilter)
+    }
+
+    @Test
+    fun `search narrows the list within the group`() = runTest {
+        viewModel = viewModelFor(MuscleGroup.CHEST)
         collectUiState()
 
         viewModel.onQueryChange("fly")
-        assertEquals(listOf("Dumbbell Fly"), content().sections.flatMap { it.exercises }.map { it.name })
+        assertEquals(listOf("Dumbbell Fly"), content().exercises.map { it.name })
         assertTrue(content().hasActiveFilter)
 
         viewModel.onQueryChange("zzz")
-        assertTrue(content().sections.isEmpty())
+        assertTrue(content().exercises.isEmpty())
     }
 
     @Test
-    fun `tapping a filter chip selects it and tapping again clears it`() = runTest {
+    fun `tapping an equipment chip selects it and tapping again clears it`() = runTest {
         collectUiState()
 
-        viewModel.onMuscleGroupClick(MuscleGroup.BACK)
-        assertEquals(listOf(MuscleGroup.BACK), content().sections.map { it.muscleGroup })
+        viewModel.onEquipmentClick(Equipment.OTHER)
+        assertEquals(Equipment.OTHER, content().equipment)
+        assertEquals(listOf("My Lift"), content().exercises.map { it.name })
 
         viewModel.onEquipmentClick(Equipment.OTHER)
-        assertEquals(listOf("My Lift"), content().sections.flatMap { it.exercises }.map { it.name })
-
-        viewModel.onEquipmentClick(Equipment.OTHER)
-        viewModel.onMuscleGroupClick(MuscleGroup.BACK)
+        assertNull(content().equipment)
         assertFalse(content().hasActiveFilter)
-        assertEquals(4, content().sections.sumOf { it.exercises.size })
+        assertEquals(2, content().exercises.size)
     }
 
     @Test
-    fun `clear filters resets query and chips`() = runTest {
+    fun `clear filters resets the query and the equipment but not the group`() = runTest {
         collectUiState()
-        viewModel.onQueryChange("bench")
-        viewModel.onMuscleGroupClick(MuscleGroup.CHEST)
+        viewModel.onQueryChange("bar")
         viewModel.onEquipmentClick(Equipment.BARBELL)
 
         viewModel.onClearFilters()
 
-        assertEquals(ExerciseFilter(), content().filter)
+        assertEquals("", content().query)
+        assertNull(content().equipment)
+        assertEquals(MuscleGroup.BACK, content().group)
     }
 
     @Test
-    fun `add sheet starts from the active filters`() = runTest {
+    fun `every muscle group is offered for the editor, including added ones`() = runTest {
+        repository.addMuscleGroup("Neck")
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.groups.collect() }
+
+        assertEquals(MuscleGroup.entries + MuscleGroup.custom("Neck"), viewModel.groups.value)
+    }
+
+    @Test
+    fun `add sheet starts from this screen's group and the equipment filter`() = runTest {
         collectUiState()
-        viewModel.onMuscleGroupClick(MuscleGroup.BACK)
         viewModel.onEquipmentClick(Equipment.CABLE)
 
         viewModel.onAddClick()
@@ -152,6 +200,15 @@ class ExerciseLibraryViewModelTest {
         assertFalse(editor.isEditing)
         assertEquals(MuscleGroup.BACK, editor.muscleGroup)
         assertEquals(Equipment.CABLE, editor.equipment)
+    }
+
+    @Test
+    fun `add sheet without an equipment filter defaults to barbell`() = runTest {
+        collectUiState()
+
+        viewModel.onAddClick()
+
+        assertEquals(Equipment.BARBELL, viewModel.editor.value!!.equipment)
     }
 
     @Test
@@ -166,6 +223,17 @@ class ExerciseLibraryViewModelTest {
         assertTrue(created.isCustom)
         assertEquals(MuscleGroup.QUADS, created.muscleGroup)
         assertNull(viewModel.editor.value)
+    }
+
+    @Test
+    fun `an exercise can be saved under a custom muscle group`() = runTest {
+        val neck = MuscleGroup.custom("Neck")
+        viewModel.onAddClick()
+        viewModel.onEditorMuscleGroupSelected(neck)
+
+        viewModel.onSaveClick("Neck Curl")
+
+        assertEquals(neck, repository.exercises.value.single { it.name == "Neck Curl" }.muscleGroup)
     }
 
     @Test

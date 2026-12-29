@@ -69,6 +69,47 @@ class RepositoryTest {
     }
 
     @Test
+    fun muscleGroupsListBuiltInOnesFirstThenAddedOnesWithTheirCounts() = runTest {
+        exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        exercises.createCustomExercise("Press", MuscleGroup.CHEST, Equipment.BARBELL)
+        assertTrue(exercises.addMuscleGroup("  Neck "))
+        assertTrue(exercises.addMuscleGroup("Adductors"))
+        exercises.createCustomExercise("Neck Curl", MuscleGroup.custom("Neck"), Equipment.OTHER)
+
+        val groups = exercises.observeMuscleGroups().first()
+
+        assertEquals(MuscleGroup.entries, groups.take(MuscleGroup.entries.size).map { it.group })
+        assertEquals(
+            listOf(MuscleGroup.custom("Adductors") to 0, MuscleGroup.custom("Neck") to 1),
+            groups.drop(MuscleGroup.entries.size).map { it.group to it.exerciseCount },
+        )
+        assertEquals(2, groups.first { it.group == MuscleGroup.CHEST }.exerciseCount)
+    }
+
+    @Test
+    fun addingAMuscleGroupTwiceOrWithABlankNameIsRefused() = runTest {
+        assertTrue(exercises.addMuscleGroup("Neck"))
+
+        assertFalse(exercises.addMuscleGroup("neck"))
+        assertFalse(exercises.addMuscleGroup("   "))
+        assertEquals(1, exercises.observeMuscleGroups().first().count { !it.group.isBuiltIn })
+    }
+
+    @Test
+    fun anExerciseFiledUnderAnAddedGroupIsFoundByThatGroupAndKeepsItsGroupAfterReload() = runTest {
+        val neck = MuscleGroup.custom("Neck")
+        val id = exercises.createCustomExercise("Neck Curl", neck, Equipment.OTHER)
+
+        val found = exercises.observeExercises(ExerciseFilter(muscleGroup = neck)).first()
+
+        assertEquals(listOf("Neck Curl"), found.map { it.name })
+        assertEquals(neck, exercises.getExercise(id)!!.muscleGroup)
+        // Its group is known even if the group's own row were missing.
+        assertTrue(exercises.observeMuscleGroups().first().any { it.group == neck && it.exerciseCount == 1 })
+        assertFalse(exercises.addMuscleGroup("NECK"))
+    }
+
+    @Test
     fun nameExistsTrimsIgnoresCaseAndHonoursTheExcludedId() = runTest {
         val id = exercises.createCustomExercise("Zercher Squat", MuscleGroup.QUADS, Equipment.BARBELL)
 

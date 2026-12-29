@@ -16,7 +16,7 @@ object ExerciseSeedCallback : RoomDatabase.Callback() {
         ExerciseSeed.all.forEach { seed ->
             db.execSQL(
                 "INSERT INTO exercise (name, muscleGroup, equipment, isCustom) VALUES (?, ?, ?, 0)",
-                arrayOf<Any>(seed.name, seed.muscleGroup.name, seed.equipment.name),
+                arrayOf<Any>(seed.name, seed.muscleGroup.key, seed.equipment.name),
             )
         }
     }

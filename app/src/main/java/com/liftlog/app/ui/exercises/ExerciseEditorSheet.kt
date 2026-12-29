@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun ExerciseEditorSheet(
     state: ExerciseEditorState,
+    /** Every muscle group the exercise can be filed under (built-in and user-added). */
+    groups: List<MuscleGroup>,
     onNameEdited: () -> Unit,
     onMuscleGroupSelected: (MuscleGroup) -> Unit,
     onEquipmentSelected: (Equipment) -> Unit,
@@ -105,11 +107,11 @@ fun ExerciseEditorSheet(
             )
 
             ChipGroup(label = stringResource(R.string.exercise_field_muscle_group)) {
-                MuscleGroup.entries.forEach { group ->
+                groups.forEach { group ->
                     FilterChip(
                         selected = group == state.muscleGroup,
                         onClick = { onMuscleGroupSelected(group) },
-                        label = { Text(text = stringResource(group.labelRes())) },
+                        label = { Text(text = group.label()) },
                     )
                 }
             }

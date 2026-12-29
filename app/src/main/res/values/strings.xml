@@ -226,6 +226,17 @@
     <string name="action_clear_search">Clear search</string>
 
     <!-- Exercise library -->
+    <string name="muscle_group_add">Add muscle group</string>
+    <string name="muscle_group_add_title">New muscle group</string>
+    <string name="muscle_group_name_label">Muscle group name</string>
+    <string name="muscle_group_error_required">Enter a name</string>
+    <string name="muscle_group_error_taken">A muscle group with this name already exists</string>
+    <plurals name="exercise_count">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
+    <string name="exercises_group_empty_title">No exercises here yet</string>
+    <string name="exercises_group_empty_body">Tap Add exercise to create the first one.</string>
     <string name="exercises_title">Exercises</string>
     <string name="exercises_open">Exercise library</string>
     <string name="exercises_search_hint">Search exercises</string>

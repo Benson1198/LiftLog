@@ -40,7 +40,7 @@ object BackupJson {
         root.put("version", VERSION)
         root.put("exportedAt", exportedAtMillis)
         root.put("exercises", data.exercises.toJson { e ->
-            JSONObject().put("id", e.id).put("name", e.name).put("muscleGroup", e.muscleGroup.name)
+            JSONObject().put("id", e.id).put("name", e.name).put("muscleGroup", e.muscleGroup.key)
                 .put("equipment", e.equipment.name).put("isCustom", e.isCustom)
         })
         root.put("routines", data.routines.toJson { r -> JSONObject().put("id", r.id).put("name", r.name) })
@@ -96,7 +96,7 @@ object BackupJson {
                     ExerciseEntity(
                         id = o.long("id"),
                         name = o.string("name"),
-                        muscleGroup = o.enum("muscleGroup", MuscleGroup.entries),
+                        muscleGroup = o.muscleGroup("muscleGroup"),
                         equipment = o.enum("equipment", Equipment.entries),
                         isCustom = o.boolean("isCustom"),
                     )
@@ -263,6 +263,10 @@ object BackupJson {
     } catch (e: DateTimeParseException) {
         wrong(key, "a date like 2026-12-28")
     }
+
+    /** A built-in group key ("CHEST") or a user group (`custom:<name>`); anything else rejects the file. */
+    private fun JSONObject.muscleGroup(key: String): MuscleGroup =
+        MuscleGroup.fromKeyOrNull(string(key)) ?: wrong(key, "a muscle group")
 
     private fun <E : Enum<E>> JSONObject.enum(key: String, values: List<E>): E {
         val name = string(key)

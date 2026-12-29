@@ -1,6 +1,7 @@
 package com.liftlog.app.data.repository
 
 import com.liftlog.app.data.db.dao.ExerciseDao
+import com.liftlog.app.data.db.entity.CustomMuscleGroupEntity
 import com.liftlog.app.data.db.entity.ExerciseEntity
 import com.liftlog.app.data.mapper.toDomain
 import com.liftlog.app.data.mapper.toEntity
@@ -8,10 +9,12 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.MuscleGroupSummary
 import com.liftlog.app.domain.repository.ExerciseRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -25,6 +28,29 @@ class ExerciseRepositoryImpl @Inject constructor(
             muscleGroup = filter.muscleGroup,
             equipment = filter.equipment,
         ).map { list -> list.map { it.toDomain() } }
+
+    override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> =
+        combine(dao.observeGroupCounts(), dao.observeCustomGroupNames()) { counts, customNames ->
+            val countByKey = counts.associate { it.groupKey to it.exerciseCount }
+            // A user group is known from its own table and from exercises that carry its key.
+            val customGroups = (customNames.map { MuscleGroup.custom(it) } +
+                counts.mapNotNull { MuscleGroup.fromKeyOrNull(it.groupKey) }.filterNot { it.isBuiltIn })
+                .distinct()
+                .sortedBy { it.customName.orEmpty().lowercase() }
+            (MuscleGroup.entries + customGroups).map { group ->
+                MuscleGroupSummary(group, countByKey[group.key] ?: 0)
+            }
+        }
+
+    /** Compared in Kotlin so that case is ignored for every alphabet. */
+    override suspend fun addMuscleGroup(name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        val known = dao.getCustomGroupNames() +
+            dao.getGroupKeysInUse().mapNotNull { MuscleGroup.fromKeyOrNull(it)?.customName }
+        if (known.any { it.trim().equals(trimmed, ignoreCase = true) }) return false
+        return dao.insertCustomGroup(CustomMuscleGroupEntity(trimmed)) != -1L
+    }
 
     override suspend fun getExercise(id: Long): Exercise? = dao.getById(id)?.toDomain()
 

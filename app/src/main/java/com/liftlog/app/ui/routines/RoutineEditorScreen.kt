@@ -59,6 +59,7 @@ import com.liftlog.app.ui.components.ConfirmDialog
 import com.liftlog.app.ui.components.EmptyState
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.components.OutlinedSurfaceCard
+import com.liftlog.app.ui.exercises.label
 import com.liftlog.app.ui.exercises.labelRes
 import com.liftlog.app.ui.theme.Spacing
 import kotlinx.coroutines.flow.drop
@@ -252,7 +253,7 @@ private fun RoutineExerciseCard(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = stringResource(draft.exercise.muscleGroup.labelRes()) + " · " +
+                        text = draft.exercise.muscleGroup.label() + " · " +
                             stringResource(draft.exercise.equipment.labelRes()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

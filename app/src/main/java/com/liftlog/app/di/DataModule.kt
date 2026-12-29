@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
 import com.liftlog.app.data.db.LiftLogDatabase
+import com.liftlog.app.data.db.MIGRATION_1_2
 import com.liftlog.app.data.db.dao.BackupDao
 import com.liftlog.app.data.db.dao.BodyWeightDao
 import com.liftlog.app.data.db.dao.ExerciseDao
@@ -58,6 +59,7 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): LiftLogDatabase =
         Room.databaseBuilder(context, LiftLogDatabase::class.java, LiftLogDatabase.NAME)
             .addCallback(ExerciseSeedCallback)
+            .addMigrations(MIGRATION_1_2)
             .build()
 
     @Provides fun provideExerciseDao(db: LiftLogDatabase): ExerciseDao = db.exerciseDao()

@@ -2,25 +2,33 @@ package com.liftlog.app.ui.exercises
 
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
-import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.MuscleGroupSummary
 
-/** Exercises of one muscle group, in display order. */
-data class ExerciseSection(
-    val muscleGroup: MuscleGroup,
-    val exercises: List<Exercise>,
-)
+/** The muscle-group list, the first screen of the library and of the exercise picker. */
+sealed interface ExerciseGroupsUiState {
+    data object Loading : ExerciseGroupsUiState
 
+    data class Content(val groups: List<MuscleGroupSummary>) : ExerciseGroupsUiState
+}
+
+enum class MuscleGroupNameError { REQUIRED, TAKEN }
+
+/** The "Add muscle group" dialog. The name field owns its text; [error] is the last rejection, if any. */
+data class AddMuscleGroupState(val error: MuscleGroupNameError? = null)
+
+/** The exercises of one muscle group, for the screen opened from the group list. */
 sealed interface ExerciseLibraryUiState {
     data object Loading : ExerciseLibraryUiState
 
-    /** [sections] is empty when nothing matches [filter]. */
+    /** [exercises] holds the group's exercises that match [equipment] and [query] (empty if none do). */
     data class Content(
-        val filter: ExerciseFilter,
-        val sections: List<ExerciseSection>,
+        val group: MuscleGroup,
+        val equipment: Equipment?,
+        val query: String,
+        val exercises: List<Exercise>,
     ) : ExerciseLibraryUiState {
-        val hasActiveFilter: Boolean
-            get() = filter.query.isNotBlank() || filter.muscleGroup != null || filter.equipment != null
+        val hasActiveFilter: Boolean get() = query.isNotBlank() || equipment != null
     }
 }
 

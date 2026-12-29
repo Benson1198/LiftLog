@@ -21,6 +21,15 @@ data class ExerciseEntity(
     val isCustom: Boolean,
 )
 
+/**
+ * A muscle group the user added. It lists groups that have no exercise yet; a group that does have
+ * exercises is also known from the exercises' own `muscleGroup` text (`custom:<name>`).
+ */
+@Entity(tableName = "custom_muscle_group")
+data class CustomMuscleGroupEntity(
+    @PrimaryKey val name: String,
+)
+
 @Entity(
     tableName = "routine",
 )

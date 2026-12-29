@@ -5,6 +5,7 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.MuscleGroupSummary
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.RestTimerRules
 import com.liftlog.app.domain.model.RestTimerSettings
@@ -146,6 +147,10 @@ class FakePersonalRecordRepository(initial: List<PersonalRecord> = emptyList()) 
 
 class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseRepository {
     override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> = MutableStateFlow(all)
+
+    override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> = error("Not used by this test")
+
+    override suspend fun addMuscleGroup(name: String): Boolean = error("Not used by this test")
 
     override suspend fun getExercise(id: Long): Exercise? = all.firstOrNull { it.id == id }
 

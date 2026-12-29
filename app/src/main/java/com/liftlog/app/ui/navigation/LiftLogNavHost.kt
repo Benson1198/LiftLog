@@ -1,19 +1,30 @@
 package com.liftlog.app.ui.navigation
 
+import android.net.Uri
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.ui.body.BodyScreen
+import com.liftlog.app.ui.exercises.ExerciseGroupsScreen
 import com.liftlog.app.ui.exercises.ExerciseLibraryScreen
+import com.liftlog.app.ui.exercises.ExerciseLibraryViewModel
 import com.liftlog.app.ui.history.HistoryScreen
 import com.liftlog.app.ui.progress.ProgressScreen
 import com.liftlog.app.ui.routines.RoutineEditorScreen
@@ -23,12 +34,24 @@ import com.liftlog.app.ui.workouts.ActiveWorkoutScreen
 import com.liftlog.app.ui.workouts.ActiveWorkoutViewModel
 import com.liftlog.app.ui.workouts.WorkoutsScreen
 
-private const val TRANSITION_MILLIS = 150
-
 /** Destinations that are not bottom-navigation tabs. */
 object Routes {
+    /** The muscle-group list of the exercise library. */
     const val EXERCISES = "exercises"
+
+    /** The muscle-group list when choosing an exercise for a workout or routine. */
     const val EXERCISE_PICKER = "exercises/pick"
+
+    /** The exercises of one muscle group (library). */
+    const val EXERCISE_GROUP = "exercises/group/{${ExerciseLibraryViewModel.ARG_GROUP_KEY}}"
+
+    /** The exercises of one muscle group (picker). */
+    const val EXERCISE_PICKER_GROUP = "exercises/pick/group/{${ExerciseLibraryViewModel.ARG_GROUP_KEY}}"
+
+    fun exerciseGroup(group: MuscleGroup) = "exercises/group/${Uri.encode(group.key)}"
+
+    fun exercisePickerGroup(group: MuscleGroup) = "exercises/pick/group/${Uri.encode(group.key)}"
+
     const val WORKOUT = "workout/{${ActiveWorkoutViewModel.ARG_WORKOUT_ID}}"
 
     fun workout(workoutId: Long) = "workout/$workoutId"
@@ -41,6 +64,30 @@ object Routes {
     const val KEY_PICKED_EXERCISE = "pickedExerciseId"
 }
 
+// Screen transitions: a short fade with a small slide in the direction of travel. The screen being
+// left stays put underneath (no fade-out), so there is never a see-through flash in between.
+private const val ENTER_MILLIS = 280
+private const val EXIT_MILLIS = 220
+private const val TAB_MILLIS = 200
+private const val SLIDE_DIVISOR = 12 // slide a twelfth of the screen width
+private val TabRoutes = TopLevelDestination.entries.map { it.route }.toSet()
+
+/** Switching between two bottom-bar tabs: a plain cross-fade, no sliding, because the tabs are peers. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition =
+    if (isTabSwitch()) {
+        fadeIn(tween(TAB_MILLIS, easing = FastOutSlowInEasing))
+    } else {
+        fadeIn(tween(ENTER_MILLIS, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(ENTER_MILLIS, easing = FastOutSlowInEasing)) { width -> width / SLIDE_DIVISOR }
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition =
+    fadeOut(tween(EXIT_MILLIS, easing = FastOutSlowInEasing)) +
+        slideOutHorizontally(tween(EXIT_MILLIS, easing = FastOutSlowInEasing)) { width -> width / SLIDE_DIVISOR }
+
 @Composable
 fun LiftLogNavHost(
     navController: NavHostController,
@@ -50,10 +97,10 @@ fun LiftLogNavHost(
         navController = navController,
         startDestination = TopLevelDestination.WORKOUTS.route,
         modifier = modifier,
-        enterTransition = { fadeIn(tween(TRANSITION_MILLIS)) },
-        exitTransition = { fadeOut(tween(TRANSITION_MILLIS)) },
-        popEnterTransition = { fadeIn(tween(TRANSITION_MILLIS)) },
-        popExitTransition = { fadeOut(tween(TRANSITION_MILLIS)) },
+        enterTransition = { enter() },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { popExit() },
     ) {
         composable(TopLevelDestination.WORKOUTS.route) {
             WorkoutsScreen(
@@ -69,6 +116,16 @@ fun LiftLogNavHost(
         composable(TopLevelDestination.BODY.route) { BodyScreen() }
         composable(TopLevelDestination.SETTINGS.route) { SettingsScreen() }
         composable(Routes.EXERCISES) {
+            ExerciseGroupsScreen(
+                onBack = { navController.popBackStack() },
+                onGroupClick = { group -> navController.openOnce(Routes.exerciseGroup(group)) },
+                isPicker = false,
+            )
+        }
+        composable(
+            route = Routes.EXERCISE_GROUP,
+            arguments = listOf(navArgument(ExerciseLibraryViewModel.ARG_GROUP_KEY) { type = NavType.StringType }),
+        ) {
             ExerciseLibraryScreen(onBack = { navController.popBackStack() })
         }
         composable(
@@ -81,7 +138,7 @@ fun LiftLogNavHost(
                 .collectAsStateWithLifecycle()
             ActiveWorkoutScreen(
                 onBack = { navController.popBackStack() },
-                onAddExercise = { navController.navigate(Routes.EXERCISE_PICKER) },
+                onAddExercise = { navController.openOnce(Routes.EXERCISE_PICKER) },
                 pickedExerciseId = pickedExerciseId,
                 onPickedExerciseHandled = { entry.savedStateHandle[Routes.KEY_PICKED_EXERCISE] = null },
             )
@@ -95,20 +152,28 @@ fun LiftLogNavHost(
                 .collectAsStateWithLifecycle()
             RoutineEditorScreen(
                 onBack = { navController.popBackStack() },
-                onAddExercise = { navController.navigate(Routes.EXERCISE_PICKER) },
+                onAddExercise = { navController.openOnce(Routes.EXERCISE_PICKER) },
                 pickedExerciseId = pickedExerciseId,
                 onPickedExerciseHandled = { entry.savedStateHandle[Routes.KEY_PICKED_EXERCISE] = null },
             )
         }
         composable(Routes.EXERCISE_PICKER) {
+            ExerciseGroupsScreen(
+                onBack = { navController.popBackStack() },
+                onGroupClick = { group -> navController.openOnce(Routes.exercisePickerGroup(group)) },
+                isPicker = true,
+            )
+        }
+        composable(
+            route = Routes.EXERCISE_PICKER_GROUP,
+            arguments = listOf(navArgument(ExerciseLibraryViewModel.ARG_GROUP_KEY) { type = NavType.StringType }),
+        ) {
             ExerciseLibraryScreen(
                 onBack = { navController.popBackStack() },
                 onExercisePicked = { exerciseId ->
-                    // The workout screen below this one reads the id from its saved state.
-                    navController.previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set(Routes.KEY_PICKED_EXERCISE, exerciseId)
-                    navController.popBackStack()
+                    // Leave both picker screens; the workout or routine screen below them reads the id from its saved state.
+                    navController.popBackStack(Routes.EXERCISE_PICKER, inclusive = true)
+                    navController.currentBackStackEntry?.savedStateHandle?.set(Routes.KEY_PICKED_EXERCISE, exerciseId)
                 },
             )
         }
@@ -123,4 +188,9 @@ private fun NavHostController.openWorkout(workoutId: Long) {
 /** Opens the routine editor ([RoutineEditorViewModel.NEW_ROUTINE_ID] for a new routine); repeated taps do not stack it. */
 private fun NavHostController.openRoutine(routineId: Long) {
     navigate(Routes.routine(routineId)) { launchSingleTop = true }
+}
+
+/** Opens [route]; a double tap does not stack it twice. */
+private fun NavHostController.openOnce(route: String) {
+    navigate(route) { launchSingleTop = true }
 }

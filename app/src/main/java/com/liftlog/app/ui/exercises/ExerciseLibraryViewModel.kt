@@ -1,5 +1,6 @@
 package com.liftlog.app.ui.exercises
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liftlog.app.domain.model.Equipment
@@ -14,24 +15,37 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The exercises of one muscle group (given by the `groupKey` navigation argument), with an equipment filter and the add/edit sheet. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ExerciseLibraryViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val repository: ExerciseRepository,
 ) : ViewModel() {
 
-    private val filter = MutableStateFlow(ExerciseFilter())
+    private val group = MuscleGroup(checkNotNull(savedStateHandle[ARG_GROUP_KEY]) { "groupKey argument is required" })
 
-    val uiState: StateFlow<ExerciseLibraryUiState> = filter
-        .flatMapLatest { current ->
-            repository.observeExercises(current).map { exercises ->
-                ExerciseLibraryUiState.Content(current, exercises.toSections())
+    private val equipment = MutableStateFlow<Equipment?>(null)
+    private val query = MutableStateFlow("")
+
+    val uiState: StateFlow<ExerciseLibraryUiState> = combine(equipment, query) { equipment, query ->
+        ExerciseFilter(query = query, muscleGroup = group, equipment = equipment)
+    }
+        .flatMapLatest { filter ->
+            repository.observeExercises(filter).map { exercises ->
+                ExerciseLibraryUiState.Content(
+                    group = group,
+                    equipment = filter.equipment,
+                    query = filter.query,
+                    exercises = exercises,
+                )
             }
         }
         .stateIn(
@@ -40,32 +54,42 @@ class ExerciseLibraryViewModel @Inject constructor(
             initialValue = ExerciseLibraryUiState.Loading,
         )
 
+    /** Every muscle group, for the group choice in the add/edit sheet. */
+    val groups: StateFlow<List<MuscleGroup>> = repository.observeMuscleGroups()
+        .map { list -> list.map { it.group } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = MuscleGroup.entries,
+        )
+
     private val _editor = MutableStateFlow<ExerciseEditorState?>(null)
 
     /** Null while the add/edit sheet is closed. */
     val editor: StateFlow<ExerciseEditorState?> = _editor.asStateFlow()
 
-    // --- Search and filters -------------------------------------------------------------------
+    // --- Search and filter --------------------------------------------------------------------
 
-    fun onQueryChange(query: String) = filter.update { it.copy(query = query) }
-
-    /** Selecting the active group again clears it. */
-    fun onMuscleGroupClick(group: MuscleGroup) =
-        filter.update { it.copy(muscleGroup = if (it.muscleGroup == group) null else group) }
+    fun onQueryChange(text: String) {
+        query.value = text
+    }
 
     /** Selecting the active equipment again clears it. */
-    fun onEquipmentClick(equipment: Equipment) =
-        filter.update { it.copy(equipment = if (it.equipment == equipment) null else equipment) }
+    fun onEquipmentClick(selected: Equipment) =
+        equipment.update { if (it == selected) null else selected }
 
-    fun onClearFilters() = filter.update { ExerciseFilter() }
+    fun onClearFilters() {
+        equipment.value = null
+        query.value = ""
+    }
 
     // --- Add / edit sheet ---------------------------------------------------------------------
 
+    /** Starts a new exercise in this screen's muscle group, with the equipment currently filtered on. */
     fun onAddClick() {
-        val current = filter.value
         _editor.value = ExerciseEditorState(
-            muscleGroup = current.muscleGroup ?: MuscleGroup.CHEST,
-            equipment = current.equipment ?: Equipment.BARBELL,
+            muscleGroup = group,
+            equipment = equipment.value ?: Equipment.BARBELL,
         )
     }
 
@@ -137,12 +161,10 @@ class ExerciseLibraryViewModel @Inject constructor(
     private fun updateEditor(transform: (ExerciseEditorState) -> ExerciseEditorState) =
         _editor.update { current -> current?.let(transform) }
 
-    private fun List<Exercise>.toSections(): List<ExerciseSection> =
-        groupBy { it.muscleGroup }
-            .toSortedMap(compareBy { it.ordinal })
-            .map { (group, exercises) -> ExerciseSection(group, exercises) }
+    companion object {
+        /** Navigation argument holding the muscle group's key. */
+        const val ARG_GROUP_KEY = "groupKey"
 
-    private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

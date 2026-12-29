@@ -1,13 +1,15 @@
 package com.liftlog.app.ui.exercises
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 
-/** String resources for enum values. The domain layer stays free of Android resources. */
+/** String resource of a built-in group's name; null for a group the user added. The domain layer stays free of Android resources. */
 @StringRes
-fun MuscleGroup.labelRes(): Int = when (this) {
+private fun MuscleGroup.builtInLabelRes(): Int? = when (this) {
     MuscleGroup.CHEST -> R.string.muscle_chest
     MuscleGroup.BACK -> R.string.muscle_back
     MuscleGroup.SHOULDERS -> R.string.muscle_shoulders
@@ -21,7 +23,20 @@ fun MuscleGroup.labelRes(): Int = when (this) {
     MuscleGroup.ABS -> R.string.muscle_abs
     MuscleGroup.FULL_BODY -> R.string.muscle_full_body
     MuscleGroup.CARDIO -> R.string.muscle_cardio
+    else -> null
 }
+
+/** The name to show for a muscle group: the typed name for a user group, the translated name for a built-in one. */
+@Composable
+fun MuscleGroup.label(): String {
+    customName?.let { return it }
+    val res = builtInLabelRes() ?: return key
+    return stringResource(res)
+}
+
+/** Names of the built-in groups, so a user group cannot be given the same name as one of them. */
+@Composable
+fun builtInMuscleGroupLabels(): List<String> = MuscleGroup.entries.map { it.label() }
 
 @StringRes
 fun Equipment.labelRes(): Int = when (this) {

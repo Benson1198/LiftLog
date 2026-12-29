@@ -2,10 +2,13 @@ package com.liftlog.app.data.db.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.liftlog.app.data.db.entity.CustomMuscleGroupEntity
 import com.liftlog.app.data.db.entity.ExerciseEntity
 import com.liftlog.app.data.db.relation.ExerciseNameRow
+import com.liftlog.app.data.db.relation.MuscleGroupCountRow
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +34,23 @@ interface ExerciseDao {
         muscleGroup: MuscleGroup?,
         equipment: Equipment?,
     ): Flow<List<ExerciseEntity>>
+
+    /** Exercise count per stored muscle group text. */
+    @Query("SELECT muscleGroup AS groupKey, COUNT(*) AS exerciseCount FROM exercise GROUP BY muscleGroup")
+    fun observeGroupCounts(): Flow<List<MuscleGroupCountRow>>
+
+    @Query("SELECT name FROM custom_muscle_group")
+    fun observeCustomGroupNames(): Flow<List<String>>
+
+    @Query("SELECT name FROM custom_muscle_group")
+    suspend fun getCustomGroupNames(): List<String>
+
+    /** Every distinct muscle group text in use by an exercise. */
+    @Query("SELECT DISTINCT muscleGroup FROM exercise")
+    suspend fun getGroupKeysInUse(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCustomGroup(group: CustomMuscleGroupEntity): Long
 
     @Query("SELECT * FROM exercise WHERE id = :id")
     suspend fun getById(id: Long): ExerciseEntity?

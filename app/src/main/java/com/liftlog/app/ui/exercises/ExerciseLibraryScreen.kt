@@ -1,6 +1,5 @@
 package com.liftlog.app.ui.exercises
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,20 +8,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,11 +42,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
-import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.ui.components.EmptyState
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.theme.Spacing
 
+/**
+ * The exercises of one muscle group, opened from the group list. At the top: the equipment filter
+ * (scrolls sideways) and a search field; "Add exercise" sits in the top bar.
+ */
 @Composable
 fun ExerciseLibraryScreen(
     onBack: () -> Unit,
@@ -57,40 +59,38 @@ fun ExerciseLibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
 
     val searchState = rememberTextFieldState()
     LaunchedEffect(searchState) {
         snapshotFlow { searchState.text.toString() }.collect(viewModel::onQueryChange)
     }
 
+    val content = uiState as? ExerciseLibraryUiState.Content
     Scaffold(
         topBar = {
             LiftLogTopBar(
-                title = stringResource(
-                    if (onExercisePicked != null) R.string.exercises_pick_title else R.string.exercises_title,
-                ),
+                title = content?.group?.label().orEmpty(),
                 onBack = onBack,
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = viewModel::onAddClick,
-                icon = {
-                    // Decorative: the button text names the action.
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+                actions = {
+                    TextButton(onClick = viewModel::onAddClick) {
+                        // Decorative: the text names the action.
+                        Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+                        Text(
+                            text = stringResource(R.string.exercises_add),
+                            modifier = Modifier.padding(start = Spacing.Small),
+                        )
+                    }
                 },
-                text = { Text(text = stringResource(R.string.exercises_add)) },
             )
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding)) {
-            when (val state = uiState) {
-                ExerciseLibraryUiState.Loading -> Unit
-                is ExerciseLibraryUiState.Content -> LibraryContent(
-                    state = state,
+            if (content != null) {
+                LibraryContent(
+                    state = content,
                     searchState = searchState,
                     isPicker = onExercisePicked != null,
-                    onMuscleGroupClick = viewModel::onMuscleGroupClick,
                     onEquipmentClick = viewModel::onEquipmentClick,
                     onClearFilters = {
                         searchState.clearText()
@@ -107,6 +107,7 @@ fun ExerciseLibraryScreen(
     editor?.let { editorState ->
         ExerciseEditorSheet(
             state = editorState,
+            groups = groups,
             onNameEdited = viewModel::onEditorNameEdited,
             onMuscleGroupSelected = viewModel::onEditorMuscleGroupSelected,
             onEquipmentSelected = viewModel::onEditorEquipmentSelected,
@@ -124,35 +125,64 @@ private fun LibraryContent(
     state: ExerciseLibraryUiState.Content,
     searchState: TextFieldState,
     isPicker: Boolean,
-    onMuscleGroupClick: (MuscleGroup) -> Unit,
     onEquipmentClick: (Equipment) -> Unit,
     onClearFilters: () -> Unit,
     onExerciseClick: (Exercise) -> Unit,
 ) {
+    EquipmentFilter(selected = state.equipment, onEquipmentClick = onEquipmentClick)
     SearchField(state = searchState)
-    FilterRows(
-        selectedMuscleGroup = state.filter.muscleGroup,
-        selectedEquipment = state.filter.equipment,
-        onMuscleGroupClick = onMuscleGroupClick,
-        onEquipmentClick = onEquipmentClick,
-    )
-    if (state.sections.isEmpty()) {
-        EmptyState(
-            icon = Icons.Outlined.FitnessCenter,
-            title = stringResource(R.string.exercises_empty_title),
-            body = stringResource(R.string.exercises_empty_body),
-            action = if (state.hasActiveFilter) {
-                {
+    if (state.exercises.isEmpty()) {
+        if (state.hasActiveFilter) {
+            EmptyState(
+                icon = Icons.Outlined.FitnessCenter,
+                title = stringResource(R.string.exercises_empty_title),
+                body = stringResource(R.string.exercises_empty_body),
+                action = {
                     TextButton(onClick = onClearFilters) {
                         Text(text = stringResource(R.string.exercises_clear_filters))
                     }
-                }
-            } else {
-                null
-            },
-        )
+                },
+            )
+        } else {
+            // A group of the user's own that has no exercise yet.
+            EmptyState(
+                icon = Icons.Outlined.FitnessCenter,
+                title = stringResource(R.string.exercises_group_empty_title),
+                body = stringResource(R.string.exercises_group_empty_body),
+            )
+        }
     } else {
-        ExerciseList(sections = state.sections, isPicker = isPicker, onExerciseClick = onExerciseClick)
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(items = state.exercises, key = { it.id }) { exercise ->
+                ExerciseRow(
+                    exercise = exercise,
+                    isPicker = isPicker,
+                    onClick = { onExerciseClick(exercise) },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+/** The equipment chips, scrolling sideways. Tapping the selected one clears it. */
+@Composable
+private fun EquipmentFilter(
+    selected: Equipment?,
+    onEquipmentClick: (Equipment) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.padding(top = Spacing.Small),
+        contentPadding = PaddingValues(horizontal = Spacing.Medium),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+    ) {
+        items(Equipment.entries) { equipment ->
+            FilterChip(
+                selected = equipment == selected,
+                onClick = { onEquipmentClick(equipment) },
+                label = { Text(text = stringResource(equipment.labelRes())) },
+            )
+        }
     }
 }
 
@@ -185,79 +215,6 @@ private fun SearchField(state: TextFieldState) {
         lineLimits = TextFieldLineLimits.SingleLine,
         shape = MaterialTheme.shapes.small,
     )
-}
-
-@Composable
-private fun FilterRows(
-    selectedMuscleGroup: MuscleGroup?,
-    selectedEquipment: Equipment?,
-    onMuscleGroupClick: (MuscleGroup) -> Unit,
-    onEquipmentClick: (Equipment) -> Unit,
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = Spacing.Medium),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-    ) {
-        items(MuscleGroup.entries) { group ->
-            FilterChip(
-                selected = group == selectedMuscleGroup,
-                onClick = { onMuscleGroupClick(group) },
-                label = { Text(text = stringResource(group.labelRes())) },
-            )
-        }
-    }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = Spacing.Medium),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-    ) {
-        items(Equipment.entries) { equipment ->
-            FilterChip(
-                selected = equipment == selectedEquipment,
-                onClick = { onEquipmentClick(equipment) },
-                label = { Text(text = stringResource(equipment.labelRes())) },
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ExerciseList(
-    sections: List<ExerciseSection>,
-    isPicker: Boolean,
-    onExerciseClick: (Exercise) -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        // Leaves room so the last row is not hidden behind the floating button.
-        contentPadding = PaddingValues(bottom = FAB_CLEARANCE),
-    ) {
-        sections.forEach { section ->
-            stickyHeader(key = "header-${section.muscleGroup.name}") {
-                SectionHeader(text = stringResource(section.muscleGroup.labelRes()))
-            }
-            items(items = section.exercises, key = { it.id }) { exercise ->
-                ExerciseRow(
-                    exercise = exercise,
-                    isPicker = isPicker,
-                    onClick = { onExerciseClick(exercise) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    // Opaque so rows scroll cleanly underneath the pinned header.
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
-        )
-    }
 }
 
 @Composable
@@ -311,5 +268,4 @@ private fun CustomBadge() {
     }
 }
 
-private val FAB_CLEARANCE = Spacing.ExtraLarge * 3
 private val ROW_MIN_HEIGHT = Spacing.MinTouchTarget + Spacing.Small
