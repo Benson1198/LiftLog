@@ -8,6 +8,7 @@ import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
 import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.RestTimerRules
 import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.Routine
@@ -183,6 +184,8 @@ abstract class UnsupportedWorkoutRepository : WorkoutRepository {
     override suspend fun reopenWorkout(id: Long): Unit = unsupported()
     override suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate): Unit = unsupported()
     override suspend fun deleteWorkout(id: Long): Unit = unsupported()
+    override suspend fun previousPerformance(exerciseId: Long, excludeWorkoutId: Long, onOrBefore: LocalDate): PreviousPerformance? =
+        unsupported()
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long = unsupported()
     override suspend fun removeExercise(workoutExerciseId: Long): Unit = unsupported()
     override suspend fun addSet(

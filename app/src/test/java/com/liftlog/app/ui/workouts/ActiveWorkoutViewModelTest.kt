@@ -7,6 +7,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.TrackingType
@@ -76,6 +77,12 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     override suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate) {
         workout.value = workout.value?.copy(name = name?.trim()?.takeIf { it.isNotEmpty() }, note = note, date = date)
     }
+
+    /** What [previousPerformance] answers, by exercise id; empty means "never done". */
+    val previous = mutableMapOf<Long, PreviousPerformance>()
+
+    override suspend fun previousPerformance(exerciseId: Long, excludeWorkoutId: Long, onOrBefore: LocalDate): PreviousPerformance? =
+        previous[exerciseId]
 
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long {
         val id = nextId++
@@ -281,6 +288,66 @@ class ActiveWorkoutViewModelTest {
         assertEquals(6, added.reps)
         assertFalse("A new set is a working set even after a warm-up", added.isWarmup)
         assertNull(added.completedAt)
+    }
+
+    private fun lastTime(vararg sets: Pair<Double, Int>) = PreviousPerformance(
+        date = LocalDate.of(2026, 12, 20),
+        sets = sets.mapIndexed { i, (kg, reps) -> WorkoutSet(position = i, weightKg = kg, reps = reps) },
+    )
+
+    @Test
+    fun `the state carries how each exercise went last time`() = runTest {
+        val bench = lastTime(80.0 to 8)
+        repository.previous[1L] = bench
+        collectAll()
+
+        assertEquals(bench, (viewModel.uiState.value as ActiveWorkoutUiState.Content).previous[1L])
+    }
+
+    @Test
+    fun `the first set of an exercise starts from last time`() = runTest {
+        repository.previous[1L] = lastTime(80.0 to 8, 80.0 to 7, 77.5 to 6)
+        collectAll()
+
+        viewModel.onAddSet(benchEntryId)
+
+        assertEquals(80.0, sets().single().weightKg, 0.0)
+        assertEquals(8, sets().single().reps)
+    }
+
+    @Test
+    fun `an empty set is followed by the matching set from last time`() = runTest {
+        repository.previous[1L] = lastTime(80.0 to 8, 80.0 to 7, 77.5 to 6)
+        collectAll()
+        repository.addSet(benchEntryId, 0.0, 0) // a blank target set made by a routine
+
+        viewModel.onAddSet(benchEntryId)
+
+        // One working set exists, so the new one is the second: last time's second set.
+        assertEquals(80.0 to 7, sets().last().weightKg to sets().last().reps)
+    }
+
+    @Test
+    fun `a set that already has values is copied even when last time differs`() = runTest {
+        repository.previous[1L] = lastTime(60.0 to 12)
+        collectAll()
+        repository.addSet(benchEntryId, 85.0, 5)
+
+        viewModel.onAddSet(benchEntryId)
+
+        assertEquals(85.0 to 5, sets().last().weightKg to sets().last().reps)
+    }
+
+    @Test
+    fun `past the end of last time's sets the last one is used`() = runTest {
+        repository.previous[1L] = lastTime(80.0 to 8, 75.0 to 10)
+        collectAll()
+        repository.addSet(benchEntryId, 0.0, 0)
+        repository.addSet(benchEntryId, 0.0, 0)
+
+        viewModel.onAddSet(benchEntryId)
+
+        assertEquals(75.0 to 10, sets().last().weightKg to sets().last().reps)
     }
 
     @Test

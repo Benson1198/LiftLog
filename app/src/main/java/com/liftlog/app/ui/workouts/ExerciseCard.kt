@@ -28,15 +28,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.ui.components.OutlinedSurfaceCard
 import com.liftlog.app.ui.theme.Spacing
+import java.time.LocalDate
 
 @Composable
 fun ExerciseCard(
     entry: WorkoutExercise,
     unit: WeightUnit,
+    /** How this exercise went the last time, or null if never. */
+    previous: PreviousPerformance?,
+    today: LocalDate,
     records: Map<Long, List<PersonalRecord>>,
     isFinished: Boolean,
     setActions: SetActions,
@@ -58,6 +63,14 @@ fun ExerciseCard(
                 ExerciseMenu(name = entry.exercise.name, onRemove = onRemove)
             }
 
+            if (previous != null) {
+                Text(
+                    text = previousHintText(previous, entry.exercise.tracking, unit, today),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             if (entry.sets.isNotEmpty()) {
                 SetHeaderRow(unit = unit, tracking = entry.exercise.tracking)
             }
@@ -75,6 +88,8 @@ fun ExerciseCard(
                         records = records[set.id].orEmpty(),
                         isFinished = isFinished,
                         actions = setActions,
+                        // Empty fields show last time's value for the same working set as a hint.
+                        previousSet = if (set.isWarmup) null else previous?.setFor(workingSetNumber - 1),
                     )
                 }
             }

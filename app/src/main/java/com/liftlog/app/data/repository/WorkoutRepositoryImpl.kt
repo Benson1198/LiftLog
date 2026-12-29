@@ -4,7 +4,9 @@ import com.liftlog.app.data.db.dao.RoutineDao
 import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.entity.WorkoutEntity
 import com.liftlog.app.data.mapper.toDomain
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
 import java.time.LocalDate
@@ -72,6 +74,28 @@ class WorkoutRepositoryImpl @Inject constructor(
         // Started and ended at the same moment: the copy was never "timed", so it has no duration.
         val now = clock.nowMillis()
         return workoutDao.copyWorkout(sourceId, date, startedAt = now, endedAt = now)
+    }
+
+    override suspend fun previousPerformance(
+        exerciseId: Long,
+        excludeWorkoutId: Long,
+        onOrBefore: LocalDate,
+    ): PreviousPerformance? {
+        val rows = workoutDao.getPreviousSets(exerciseId, excludeWorkoutId, onOrBefore)
+        if (rows.isEmpty()) return null
+        return PreviousPerformance(
+            date = rows.first().date,
+            sets = rows.mapIndexed { index, row ->
+                WorkoutSet(
+                    position = index,
+                    weightKg = row.weightKg,
+                    reps = row.reps,
+                    durationSeconds = row.durationSec,
+                    distanceMeters = row.distanceM,
+                    calories = row.calories,
+                )
+            },
+        )
     }
 
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long =

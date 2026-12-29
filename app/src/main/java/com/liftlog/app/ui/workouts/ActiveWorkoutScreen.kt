@@ -199,6 +199,8 @@ private fun ActiveWorkoutContent(
                 ExerciseCard(
                     entry = entry,
                     unit = state.unit,
+                    previous = state.previous[entry.exercise.id],
+                    today = today,
                     records = state.records,
                     isFinished = workout.isFinished,
                     setActions = setActions,

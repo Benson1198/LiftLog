@@ -1,5 +1,6 @@
 package com.liftlog.app.domain.repository
 
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSummary
 import java.time.LocalDate
@@ -42,6 +43,12 @@ interface WorkoutRepository {
      * Returns the new workout's id, or null if [sourceId] no longer exists.
      */
     suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long?
+
+    /**
+     * How [exerciseId] went the last time it was done before or on [onOrBefore], ignoring workout
+     * [excludeWorkoutId] (the one being edited): its ticked working sets. Null if it never was.
+     */
+    suspend fun previousPerformance(exerciseId: Long, excludeWorkoutId: Long, onOrBefore: LocalDate): PreviousPerformance?
 
     suspend fun addExercise(workoutId: Long, exerciseId: Long): Long
 

@@ -141,6 +141,7 @@ fun SetRow(
     records: List<PersonalRecord>,
     isFinished: Boolean,
     actions: SetActions,
+    previousSet: WorkoutSet? = null,
 ) {
     val weightState = rememberTextFieldState(
         NumberText.weightFieldText(UnitConverter.fromKg(set.weightKg, unit)),
@@ -149,6 +150,7 @@ fun SetRow(
     val minutesState = rememberTextFieldState(NumberText.minutesFieldText(set.durationSeconds))
     val distanceState = rememberTextFieldState(NumberText.distanceFieldText(set.distanceMeters, unit))
     val caloriesState = rememberTextFieldState(NumberText.repsFieldText(set.calories))
+    val hints = rememberFieldHints(previousSet, unit)
 
     val onValuesChange by rememberUpdatedState(actions.onValuesChange)
     val onCardioValuesChange by rememberUpdatedState(actions.onCardioValuesChange)
@@ -197,6 +199,7 @@ fun SetRow(
                     contentColor = fieldContent,
                     compact = compact,
                     description = stringResource(R.string.set_weight_cd, stringResource(unit.shortLabelRes()), number),
+                    placeholder = hints.weight,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -208,6 +211,7 @@ fun SetRow(
                     contentColor = fieldContent,
                     compact = compact,
                     description = stringResource(R.string.set_time_cd, number),
+                    placeholder = hints.minutes,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -219,6 +223,7 @@ fun SetRow(
                     contentColor = fieldContent,
                     compact = compact,
                     description = stringResource(R.string.set_distance_cd, stringResource(unit.distanceLabelRes()), number),
+                    placeholder = hints.distance,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -230,6 +235,7 @@ fun SetRow(
                     contentColor = fieldContent,
                     compact = compact,
                     description = stringResource(R.string.set_calories_cd, number),
+                    placeholder = hints.calories,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -244,6 +250,7 @@ fun SetRow(
                         if (tracking == TrackingType.TIME_SKIPS) R.string.set_skips_cd else R.string.set_reps_cd,
                         number,
                     ),
+                    placeholder = hints.reps,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -270,6 +277,30 @@ fun SetRow(
                 modifier = Modifier.padding(start = CellSize + ColumnGap, top = 2.dp),
             )
         }
+    }
+}
+
+/** What an empty field shows: last time's value for the same set, or "0" when there is none. */
+private class FieldHints(
+    val weight: String,
+    val reps: String,
+    val minutes: String,
+    val distance: String,
+    val calories: String,
+)
+
+@Composable
+private fun rememberFieldHints(previous: WorkoutSet?, unit: WeightUnit): FieldHints {
+    val zero = stringResource(R.string.set_weight_placeholder)
+    return remember(previous, unit, zero) {
+        fun orZero(text: String) = text.ifEmpty { zero }
+        FieldHints(
+            weight = orZero(previous?.let { NumberText.weightFieldText(UnitConverter.fromKg(it.weightKg, unit)) }.orEmpty()),
+            reps = orZero(previous?.let { NumberText.repsFieldText(it.reps) }.orEmpty()),
+            minutes = orZero(previous?.let { NumberText.minutesFieldText(it.durationSeconds) }.orEmpty()),
+            distance = orZero(previous?.let { NumberText.distanceFieldText(it.distanceMeters, unit) }.orEmpty()),
+            calories = orZero(previous?.let { NumberText.repsFieldText(it.calories) }.orEmpty()),
+        )
     }
 }
 
@@ -368,6 +399,7 @@ private fun NumberField(
     containerColor: Color,
     contentColor: Color,
     description: String,
+    placeholder: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
@@ -394,7 +426,7 @@ private fun NumberField(
             ) {
                 if (state.text.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.set_weight_placeholder),
+                        text = placeholder,
                         style = textStyle,
                         color = contentColor.copy(alpha = PLACEHOLDER_ALPHA),
                     )

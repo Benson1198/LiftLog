@@ -11,6 +11,7 @@ import com.liftlog.app.data.db.entity.WorkoutEntity
 import com.liftlog.app.data.db.entity.WorkoutExerciseEntity
 import com.liftlog.app.data.db.entity.WorkoutSetEntity
 import com.liftlog.app.data.db.relation.RecordCandidateRow
+import com.liftlog.app.data.db.relation.PreviousSetRow
 import com.liftlog.app.data.db.relation.RecordSetRow
 import com.liftlog.app.data.db.relation.WorkoutSummaryRow
 import com.liftlog.app.data.db.relation.WorkoutWithDetails
@@ -144,8 +145,20 @@ abstract class WorkoutDao {
                     position = index,
                 ),
             )
-            repeat(routineExercise.targetSets ?: 0) {
-                addSetAtEnd(entryId, weightKg = 0.0, reps = 0, isWarmup = false, note = null)
+            // Each target set starts from the matching set of the last time, so only changes need typing.
+            val previous = getPreviousSets(routineExercise.exerciseId, workoutId, workout.date)
+            repeat(routineExercise.targetSets ?: 0) { index ->
+                val seed = previous.getOrNull(index) ?: previous.lastOrNull()
+                addSetAtEnd(
+                    entryId,
+                    weightKg = seed?.weightKg ?: 0.0,
+                    reps = seed?.reps ?: 0,
+                    isWarmup = false,
+                    note = null,
+                    durationSec = seed?.durationSec ?: 0,
+                    distanceM = seed?.distanceM ?: 0.0,
+                    calories = seed?.calories ?: 0,
+                )
             }
         }
         return workoutId
@@ -174,6 +187,35 @@ abstract class WorkoutDao {
     }
 
     // --- Sets -------------------------------------------------------------------------------
+
+    /**
+     * The ticked working sets of the most recent workout (other than [excludeWorkoutId], dated on or
+     * before [onOrBefore]) in which [exerciseId] has any, in order. Empty if it was never done.
+     */
+    @Query(
+        """
+        SELECT w.date AS date, s.weightKg AS weightKg, s.reps AS reps, s.durationSec AS durationSec,
+            s.distanceM AS distanceM, s.calories AS calories
+        FROM workout_set s
+        INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
+        INNER JOIN workout w ON w.id = we.workoutId
+        WHERE we.exerciseId = :exerciseId AND s.isWarmup = 0 AND s.completedAt IS NOT NULL
+            AND w.id = (
+                SELECT w2.id FROM workout w2
+                INNER JOIN workout_exercise we2 ON we2.workoutId = w2.id
+                INNER JOIN workout_set s2 ON s2.workoutExerciseId = we2.id
+                WHERE we2.exerciseId = :exerciseId AND s2.isWarmup = 0 AND s2.completedAt IS NOT NULL
+                    AND w2.id != :excludeWorkoutId AND w2.date <= :onOrBefore
+                ORDER BY w2.date DESC, w2.startedAt DESC LIMIT 1
+            )
+        ORDER BY we.position, s.position
+        """,
+    )
+    abstract suspend fun getPreviousSets(
+        exerciseId: Long,
+        excludeWorkoutId: Long,
+        onOrBefore: LocalDate,
+    ): List<PreviousSetRow>
 
     @Insert
     abstract suspend fun insertSet(set: WorkoutSetEntity): Long

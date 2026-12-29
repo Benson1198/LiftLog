@@ -7,6 +7,7 @@ import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.Workout
@@ -26,12 +27,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,12 +57,31 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val records: Flow<Map<Long, List<PersonalRecord>>> =
         personalRecords.observeForWorkout(workoutId).map { list -> list.groupBy { it.setId } }
 
+    /**
+     * How each exercise of this workout went the last time, looked up again only when the set of
+     * exercises (or the workout's date) changes, not on every typed digit.
+     */
+    private val previous: Flow<Map<Long, PreviousPerformance>> = workout
+        .map { w -> w?.let { it.exercises.map { entry -> entry.exercise.id }.distinct() to it.date } }
+        .distinctUntilChanged()
+        .mapLatest { key ->
+            if (key == null) {
+                emptyMap()
+            } else {
+                val (exerciseIds, date) = key
+                exerciseIds
+                    .mapNotNull { id -> workouts.previousPerformance(id, workoutId, date)?.let { id to it } }
+                    .toMap()
+            }
+        }
+
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         workout,
         settings.weightUnit,
         records,
         settings.showWorkoutTime,
-    ) { workout, unit, records, showTime ->
+        previous,
+    ) { workout, unit, records, showTime, previous ->
         if (workout == null) {
             ActiveWorkoutUiState.NotFound
         } else {
@@ -68,6 +90,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 unit = unit,
                 records = records,
                 showWorkoutTime = showTime,
+                previous = previous,
             )
         }
     }.stateIn(
@@ -166,17 +189,29 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     // --- Sets ---------------------------------------------------------------------------------
 
-    /** Adds a working set that starts with the same weight and reps as the last set of the exercise. */
+    /**
+     * Adds a working set. It starts from the last set of the exercise in this workout; when there is
+     * none yet (or that one is still empty) it starts from the matching set of the last time the
+     * exercise was done, so repeating a workout means only ticking and changing what changed.
+     */
     fun onAddSet(workoutExerciseId: Long) {
         viewModelScope.launch {
-            val last = currentSets(workoutExerciseId).lastOrNull()
+            val content = uiState.value as? ActiveWorkoutUiState.Content
+            val entry = content?.workout?.exercises?.firstOrNull { it.id == workoutExerciseId }
+            val last = entry?.sets?.lastOrNull()
+            val seed = if (last != null && last.hasValues) {
+                last
+            } else {
+                val workingSets = entry?.sets?.count { !it.isWarmup } ?: 0
+                content?.previous?.get(entry?.exercise?.id)?.setFor(workingSets) ?: last
+            }
             workouts.addSet(
                 workoutExerciseId = workoutExerciseId,
-                weightKg = last?.weightKg ?: 0.0,
-                reps = last?.reps ?: 0,
-                durationSeconds = last?.durationSeconds ?: 0,
-                distanceMeters = last?.distanceMeters ?: 0.0,
-                calories = last?.calories ?: 0,
+                weightKg = seed?.weightKg ?: 0.0,
+                reps = seed?.reps ?: 0,
+                durationSeconds = seed?.durationSeconds ?: 0,
+                distanceMeters = seed?.distanceMeters ?: 0.0,
+                calories = seed?.calories ?: 0,
             )
         }
     }

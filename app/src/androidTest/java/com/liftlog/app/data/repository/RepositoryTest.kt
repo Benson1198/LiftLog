@@ -356,6 +356,54 @@ class RepositoryTest {
     }
 
     @Test
+    fun previousPerformanceIsTheLastEarlierWorkoutsTickedWorkingSets() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        assertNull("Never done", workouts.previousPerformance(bench, excludeWorkoutId = 0, onOrBefore = today))
+
+        fun log(date: LocalDate, vararg sets: Triple<Double, Int, Boolean>): Long {
+            return kotlinx.coroutines.runBlocking {
+                val id = workouts.startWorkout(date)
+                val entry = workouts.addExercise(id, bench)
+                sets.forEach { (kg, reps, ticked) ->
+                    val set = workouts.addSet(entry, kg, reps)
+                    if (ticked) workouts.setSetCompleted(set, true)
+                }
+                workouts.finishWorkout(id)
+                id
+            }
+        }
+        val older = log(today.minusDays(9), Triple(60.0, 10, true))
+        val newer = log(today.minusDays(3), Triple(80.0, 8, true), Triple(82.5, 6, true), Triple(90.0, 3, false))
+        val current = workouts.startWorkout(today)
+
+        val previous = workouts.previousPerformance(bench, excludeWorkoutId = current, onOrBefore = today)!!
+
+        assertEquals(today.minusDays(3), previous.date)
+        assertEquals("Unticked sets are not counted", listOf(80.0 to 8, 82.5 to 6), previous.sets.map { it.weightKg to it.reps })
+        // The workout being edited is never its own "last time", and a workout dated later is not "before".
+        assertEquals(today.minusDays(9), workouts.previousPerformance(bench, newer, today)!!.date)
+        assertEquals(today.minusDays(9), workouts.previousPerformance(bench, current, today.minusDays(5))!!.date)
+        assertNull(workouts.previousPerformance(bench, older, today.minusDays(10)))
+    }
+
+    @Test
+    fun aWorkoutStartedFromARoutineStartsFromLastTime() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val past = workouts.startWorkout(today.minusDays(2))
+        val entry = workouts.addExercise(past, bench)
+        workouts.setSetCompleted(workouts.addSet(entry, 80.0, 8), true)
+        workouts.setSetCompleted(workouts.addSet(entry, 77.5, 6), true)
+        workouts.finishWorkout(past)
+        val routineId = routines.createRoutine("Push", listOf(bench to 3))
+
+        val started = workouts.startWorkoutFromRoutine(routineId, today)
+
+        val sets = workouts.observeWorkout(started).first()!!.exercises.single().sets
+        assertEquals(listOf(80.0 to 8, 77.5 to 6, 77.5 to 6), sets.map { it.weightKg to it.reps })
+        assertTrue("Pre-filled sets are not ticked", sets.all { it.completedAt == null })
+    }
+
+    @Test
     fun anExerciseKeepsItsTrackingTypeWhenEdited() = runTest {
         val id = exercises.createCustomExercise("Double Unders", MuscleGroup.CARDIO, Equipment.OTHER, TrackingType.TIME_SKIPS)
         assertEquals(TrackingType.TIME_SKIPS, exercises.getExercise(id)!!.tracking)

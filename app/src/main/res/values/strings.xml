@@ -156,6 +156,20 @@
     <string name="set_distance_cd">Distance in %1$s, set %2$d</string>
     <string name="set_calories_cd">Calories, set %1$d</string>
     <string name="set_skips_cd">Skips, set %1$d</string>
+    <string name="previous_hint">Last time · %1$s: %2$s</string>
+    <string name="previous_when_today">earlier today</string>
+    <string name="previous_when_yesterday">yesterday</string>
+    <plurals name="previous_when_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="previous_set_weight_reps">%1$s × %2$s</string>
+    <string name="previous_sets_separator">, </string>
+    <string name="previous_cardio_separator"> · </string>
+    <string name="previous_more">…</string>
+    <string name="previous_skips">%1$s skips</string>
+    <string name="unit_min_short">min</string>
+    <string name="unit_kcal_short">kcal</string>
     <string name="set_warmup_short">W</string>
     <string name="set_label_warmup_cd">Warm-up set. Tap to make it a working set</string>
     <string name="set_label_working_cd">Set %1$d. Tap to mark it as a warm-up</string>

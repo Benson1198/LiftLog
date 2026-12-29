@@ -1,6 +1,7 @@
 package com.liftlog.app.ui.workouts
 
 import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WeightUnit
 
@@ -17,5 +18,7 @@ sealed interface ActiveWorkoutUiState {
         val records: Map<Long, List<PersonalRecord>> = emptyMap(),
         /** The "Workout time" setting: whether the running clock is shown on the header card. */
         val showWorkoutTime: Boolean = false,
+        /** How each exercise (by exercise id) went last time, for the hint line and placeholders. Missing = never done. */
+        val previous: Map<Long, PreviousPerformance> = emptyMap(),
     ) : ActiveWorkoutUiState
 }
