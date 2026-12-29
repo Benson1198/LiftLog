@@ -34,3 +34,23 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Secrets and signing material (never commit)
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+google-services.json
+.env
+.env.*
+secrets.properties
+
+# Local notes and AI-assistant working files (kept on disk only)
+CLAUDE.md
+PROGRESS.md
+HANDOFF.md
+.claude/
+.kotlin/
