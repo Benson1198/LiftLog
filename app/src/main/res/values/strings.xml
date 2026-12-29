@@ -162,6 +162,28 @@
     <string name="set_note_hint">Note</string>
     <string name="set_add">Add set</string>
 
+    <!-- Backup and restore -->
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_backup_export_title">Export backup</string>
+    <string name="settings_backup_export_summary">Save all your workouts, routines, exercises and body weights to a file you choose.</string>
+    <string name="settings_backup_restore_title">Restore from backup</string>
+    <string name="settings_backup_restore_summary">Replace everything in LiftLog with the contents of a backup file.</string>
+    <string name="backup_restore_confirm_title">Restore from backup?</string>
+    <string name="backup_restore_confirm_message">This replaces ALL data in LiftLog (workouts, routines, custom exercises and body weights) with the contents of the backup file. It cannot be undone. Export a backup first if you may want the current data.</string>
+    <string name="backup_restore_choose_file">Choose file</string>
+    <string name="backup_working">Working…</string>
+    <plurals name="backup_workouts">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+    <string name="backup_exported">Backup saved (%1$s)</string>
+    <string name="backup_restored">Restored %1$s</string>
+    <string name="backup_export_failed">Could not save the backup file.</string>
+    <string name="backup_error_not_a_backup">That file is not a LiftLog backup. Nothing was changed.</string>
+    <string name="backup_error_newer_version">That backup was made by a newer version of LiftLog. Update the app to restore it. Nothing was changed.</string>
+    <string name="backup_error_damaged">That backup file is damaged or incomplete. Nothing was changed.</string>
+    <string name="backup_error_file_access">Could not read the file. Nothing was changed.</string>
+
     <!-- Rest timer -->
     <string name="rest_label">Rest</string>
     <string name="rest_less">−%1$d</string>

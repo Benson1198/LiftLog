@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
 import com.liftlog.app.data.db.LiftLogDatabase
+import com.liftlog.app.data.db.dao.BackupDao
 import com.liftlog.app.data.db.dao.BodyWeightDao
 import com.liftlog.app.data.db.dao.ExerciseDao
 import com.liftlog.app.data.db.dao.PersonalRecordDao
@@ -14,6 +15,7 @@ import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.seed.ExerciseSeedCallback
 import com.liftlog.app.data.prefs.DataStoreSettingsRepository
 import com.liftlog.app.data.prefs.settingsDataStore
+import com.liftlog.app.data.repository.BackupRepositoryImpl
 import com.liftlog.app.data.repository.BodyWeightRepositoryImpl
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.data.repository.ExerciseRepositoryImpl
@@ -22,6 +24,7 @@ import com.liftlog.app.data.repository.ProgressRepositoryImpl
 import com.liftlog.app.data.repository.RoutineRepositoryImpl
 import com.liftlog.app.data.repository.SystemClock
 import com.liftlog.app.data.repository.WorkoutRepositoryImpl
+import com.liftlog.app.domain.repository.BackupRepository
 import com.liftlog.app.domain.repository.BodyWeightRepository
 import com.liftlog.app.domain.repository.ExerciseRepository
 import com.liftlog.app.domain.repository.PersonalRecordRepository
@@ -68,6 +71,8 @@ object DatabaseModule {
     @Provides fun providePersonalRecordDao(db: LiftLogDatabase): PersonalRecordDao = db.personalRecordDao()
 
     @Provides fun provideProgressDao(db: LiftLogDatabase): ProgressDao = db.progressDao()
+
+    @Provides fun provideBackupDao(db: LiftLogDatabase): BackupDao = db.backupDao()
 }
 
 @Module
@@ -93,6 +98,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindPersonalRecordRepository(impl: PersonalRecordRepositoryImpl): PersonalRecordRepository
+
+    @Binds
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
 
     @Binds
     abstract fun bindClock(impl: SystemClock): Clock

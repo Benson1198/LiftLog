@@ -3,6 +3,7 @@ package com.liftlog.app.data.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import com.liftlog.app.data.db.dao.BackupDao
 import com.liftlog.app.data.db.dao.BodyWeightDao
 import com.liftlog.app.data.db.dao.ExerciseDao
 import com.liftlog.app.data.db.dao.PersonalRecordDao
@@ -40,6 +41,7 @@ abstract class LiftLogDatabase : RoomDatabase() {
     abstract fun bodyWeightDao(): BodyWeightDao
     abstract fun personalRecordDao(): PersonalRecordDao
     abstract fun progressDao(): ProgressDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "liftlog.db"

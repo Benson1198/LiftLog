@@ -1,6 +1,9 @@
 package com.liftlog.app.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +23,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -33,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.R
+import com.liftlog.app.domain.model.BackupError
 import com.liftlog.app.domain.model.RestTimerRules
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.WeightUnit
+import com.liftlog.app.ui.components.ConfirmDialog
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.theme.Spacing
 import com.liftlog.app.ui.theme.supportsDynamicColor
@@ -44,8 +56,46 @@ import com.liftlog.app.ui.units.longLabelRes
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val backup by viewModel.backup.collectAsStateWithLifecycle()
+    var confirmRestore by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // The system file pickers (Storage Access Framework): the app never needs storage permission.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
+    ) { uri -> uri?.let { viewModel.onExportTo(it.toString()) } }
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { viewModel.onRestoreFrom(it.toString()) } }
+
+    val messageText = backup.message?.let { backupMessageText(it) }
+    LaunchedEffect(messageText) {
+        if (messageText != null) {
+            snackbarHostState.showSnackbar(messageText)
+            viewModel.onBackupMessageShown()
+        }
+    }
+
+    if (confirmRestore) {
+        ConfirmDialog(
+            title = stringResource(R.string.backup_restore_confirm_title),
+            message = stringResource(R.string.backup_restore_confirm_message),
+            confirmLabel = stringResource(R.string.backup_restore_choose_file),
+            onConfirm = {
+                confirmRestore = false
+                // Any file type: some providers report .json files as octet-stream or text.
+                restoreLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { confirmRestore = false },
+        )
+    }
+
     SettingsContent(
         uiState = uiState,
+        backup = backup,
+        snackbarHostState = snackbarHostState,
+        onExportBackup = { exportLauncher.launch(viewModel.suggestedBackupFileName()) },
+        onRestoreBackup = { confirmRestore = true },
         onThemeModeSelected = viewModel::onThemeModeSelected,
         onDynamicColorChanged = viewModel::onDynamicColorChanged,
         onWeightUnitSelected = viewModel::onWeightUnitSelected,
@@ -57,13 +107,20 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 @Composable
 private fun SettingsContent(
     uiState: SettingsUiState,
+    backup: BackupUiState,
+    snackbarHostState: SnackbarHostState,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onWeightUnitSelected: (WeightUnit) -> Unit,
     onRestTimerEnabledChanged: (Boolean) -> Unit,
     onRestSecondsStep: (Int) -> Unit,
 ) {
-    Scaffold(topBar = { LiftLogTopBar(stringResource(R.string.nav_settings)) }) { padding ->
+    Scaffold(
+        topBar = { LiftLogTopBar(stringResource(R.string.nav_settings)) },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -108,6 +165,27 @@ private fun SettingsContent(
                         enabled = uiState.restTimer.enabled,
                         onStep = onRestSecondsStep,
                     )
+                    SectionTitle(R.string.settings_section_backup)
+                    ActionRow(
+                        titleRes = R.string.settings_backup_export_title,
+                        summaryRes = R.string.settings_backup_export_summary,
+                        enabled = !backup.isBusy,
+                        onClick = onExportBackup,
+                    )
+                    ActionRow(
+                        titleRes = R.string.settings_backup_restore_title,
+                        summaryRes = R.string.settings_backup_restore_summary,
+                        enabled = !backup.isBusy,
+                        onClick = onRestoreBackup,
+                    )
+                    if (backup.isBusy) {
+                        Text(
+                            text = stringResource(R.string.backup_working),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+                        )
+                    }
                 }
             }
         }
@@ -172,6 +250,53 @@ private fun OptionRow(
         )
     }
 }
+
+private const val BACKUP_MIME_TYPE = "application/json"
+
+/** A tappable row with a title and a line of explanation, at least 48dp tall. */
+@Composable
+private fun ActionRow(
+    @StringRes titleRes: Int,
+    @StringRes summaryRes: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.MinTouchTarget)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+    ) {
+        Text(text = stringResource(titleRes), style = MaterialTheme.typography.bodyLarge, color = titleColor)
+        Text(
+            text = stringResource(summaryRes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun backupMessageText(message: BackupMessage): String = when (message) {
+    is BackupMessage.Exported ->
+        stringResource(R.string.backup_exported, workoutCountText(message.summary.workouts))
+    is BackupMessage.Restored ->
+        stringResource(R.string.backup_restored, workoutCountText(message.summary.workouts))
+    is BackupMessage.ExportFailed -> stringResource(R.string.backup_export_failed)
+    is BackupMessage.RestoreFailed -> stringResource(
+        when (message.error) {
+            BackupError.NOT_A_BACKUP -> R.string.backup_error_not_a_backup
+            BackupError.NEWER_VERSION -> R.string.backup_error_newer_version
+            BackupError.DAMAGED -> R.string.backup_error_damaged
+            BackupError.FILE_ACCESS -> R.string.backup_error_file_access
+        },
+    )
+}
+
+@Composable
+private fun workoutCountText(count: Int): String = pluralStringResource(R.plurals.backup_workouts, count, count)
 
 /** The default rest time with a minus and a plus button, one step per tap. */
 @Composable
