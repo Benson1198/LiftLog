@@ -27,6 +27,16 @@ interface ExerciseRepository {
      */
     suspend fun addMuscleGroup(name: String): Boolean
 
+    /**
+     * Renames the user group [group] to [newName] (trimmed), moving its exercises with it. Returns false, changing
+     * nothing, if [group] is built in, the name is blank or another group already has it (case-insensitive; a change
+     * of letter case on the group itself is fine).
+     */
+    suspend fun renameMuscleGroup(group: MuscleGroup, newName: String): Boolean
+
+    /** Deletes the user group [group] if it has no exercises. Returns false, changing nothing, otherwise or for a built-in group. */
+    suspend fun deleteMuscleGroup(group: MuscleGroup): Boolean
+
     suspend fun getExercise(id: Long): Exercise?
 
     /** True if another exercise already has this [name] (case-insensitive, trimmed). [excludeId] is the exercise being edited. */

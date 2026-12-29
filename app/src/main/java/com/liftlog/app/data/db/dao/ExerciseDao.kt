@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.liftlog.app.data.db.entity.CustomMuscleGroupEntity
 import com.liftlog.app.data.db.entity.ExerciseEntity
@@ -14,7 +15,7 @@ import com.liftlog.app.domain.model.MuscleGroup
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ExerciseDao {
+abstract class ExerciseDao {
 
     /**
      * [query] is matched as plain text anywhere in the name: the caller must escape `%`, `_` and `\`
@@ -29,7 +30,7 @@ interface ExerciseDao {
         ORDER BY name COLLATE NOCASE
         """,
     )
-    fun observeFiltered(
+    abstract fun observeFiltered(
         query: String,
         muscleGroup: MuscleGroup?,
         equipment: Equipment?,
@@ -49,45 +50,70 @@ interface ExerciseDao {
         LIMIT :limit
         """,
     )
-    fun observeRecent(limit: Int): Flow<List<ExerciseEntity>>
+    abstract fun observeRecent(limit: Int): Flow<List<ExerciseEntity>>
 
     /** Exercise count per stored muscle group text. */
     @Query("SELECT muscleGroup AS groupKey, COUNT(*) AS exerciseCount FROM exercise GROUP BY muscleGroup")
-    fun observeGroupCounts(): Flow<List<MuscleGroupCountRow>>
+    abstract fun observeGroupCounts(): Flow<List<MuscleGroupCountRow>>
 
     @Query("SELECT name FROM custom_muscle_group")
-    fun observeCustomGroupNames(): Flow<List<String>>
+    abstract fun observeCustomGroupNames(): Flow<List<String>>
 
     @Query("SELECT name FROM custom_muscle_group")
-    suspend fun getCustomGroupNames(): List<String>
+    abstract suspend fun getCustomGroupNames(): List<String>
 
     /** Every distinct muscle group text in use by an exercise. */
     @Query("SELECT DISTINCT muscleGroup FROM exercise")
-    suspend fun getGroupKeysInUse(): List<String>
+    abstract suspend fun getGroupKeysInUse(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertCustomGroup(group: CustomMuscleGroupEntity): Long
+    abstract suspend fun insertCustomGroup(group: CustomMuscleGroupEntity): Long
+
+    @Query("SELECT COUNT(*) FROM exercise WHERE muscleGroup = :groupKey")
+    abstract suspend fun countInGroup(groupKey: String): Int
+
+    @Query("UPDATE exercise SET muscleGroup = :newKey WHERE muscleGroup = :oldKey")
+    abstract suspend fun moveExercises(oldKey: String, newKey: String): Int
+
+    @Query("DELETE FROM custom_muscle_group WHERE name = :name")
+    abstract suspend fun deleteCustomGroupRow(name: String): Int
+
+    /** Renames a user group: its exercises and its list entry change together, or not at all. */
+    @Transaction
+    open suspend fun renameCustomGroup(oldName: String, newName: String) {
+        moveExercises(MuscleGroup.custom(oldName).key, MuscleGroup.custom(newName).key)
+        deleteCustomGroupRow(oldName)
+        insertCustomGroup(CustomMuscleGroupEntity(newName))
+    }
+
+    /** Removes a user group that has no exercises. Returns false (changing nothing) if it still has some. */
+    @Transaction
+    open suspend fun deleteEmptyCustomGroup(name: String): Boolean {
+        if (countInGroup(MuscleGroup.custom(name).key) > 0) return false
+        deleteCustomGroupRow(name)
+        return true
+    }
 
     @Query("SELECT * FROM exercise WHERE id = :id")
-    suspend fun getById(id: Long): ExerciseEntity?
+    abstract suspend fun getById(id: Long): ExerciseEntity?
 
     @Query("SELECT COUNT(*) FROM exercise")
-    suspend fun count(): Int
+    abstract suspend fun count(): Int
 
     /** Ids and names of every exercise, for a duplicate-name check that handles all alphabets. */
     @Query("SELECT id, name FROM exercise")
-    suspend fun getIdsAndNames(): List<ExerciseNameRow>
+    abstract suspend fun getIdsAndNames(): List<ExerciseNameRow>
 
     @Insert
-    suspend fun insert(exercise: ExerciseEntity): Long
+    abstract suspend fun insert(exercise: ExerciseEntity): Long
 
     @Insert
-    suspend fun insertAll(exercises: List<ExerciseEntity>)
+    abstract suspend fun insertAll(exercises: List<ExerciseEntity>)
 
     @Update
-    suspend fun update(exercise: ExerciseEntity)
+    abstract suspend fun update(exercise: ExerciseEntity)
 
     /** Deletes only user-created exercises. Returns the number of rows removed (0 or 1). */
     @Query("DELETE FROM exercise WHERE id = :id AND isCustom = 1")
-    suspend fun deleteCustom(id: Long): Int
+    abstract suspend fun deleteCustom(id: Long): Int
 }

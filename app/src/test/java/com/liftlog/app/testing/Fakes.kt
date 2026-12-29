@@ -170,6 +170,10 @@ class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseReposito
 
     override suspend fun addMuscleGroup(name: String): Boolean = error("Not used by this test")
 
+    override suspend fun renameMuscleGroup(group: MuscleGroup, newName: String): Boolean = error("Not used by this test")
+
+    override suspend fun deleteMuscleGroup(group: MuscleGroup): Boolean = error("Not used by this test")
+
     override suspend fun getExercise(id: Long): Exercise? = all.firstOrNull { it.id == id }
 
     override suspend fun nameExists(name: String, excludeId: Long?): Boolean = error("Not used by this test")

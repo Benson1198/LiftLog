@@ -56,6 +56,24 @@ class ExerciseRepositoryImpl @Inject constructor(
         return dao.insertCustomGroup(CustomMuscleGroupEntity(trimmed)) != -1L
     }
 
+    override suspend fun renameMuscleGroup(group: MuscleGroup, newName: String): Boolean {
+        val oldName = group.customName ?: return false
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed == oldName) return true
+        val others = (dao.getCustomGroupNames() +
+            dao.getGroupKeysInUse().mapNotNull { MuscleGroup.fromKeyOrNull(it)?.customName })
+            .filter { it != oldName }
+        if (others.any { it.trim().equals(trimmed, ignoreCase = true) }) return false
+        dao.renameCustomGroup(oldName, trimmed)
+        return true
+    }
+
+    override suspend fun deleteMuscleGroup(group: MuscleGroup): Boolean {
+        val name = group.customName ?: return false
+        return dao.deleteEmptyCustomGroup(name)
+    }
+
     override suspend fun getExercise(id: Long): Exercise? = dao.getById(id)?.toDomain()
 
     /** Compared in Kotlin so that case is ignored for every alphabet, not just ASCII like SQLite does. */

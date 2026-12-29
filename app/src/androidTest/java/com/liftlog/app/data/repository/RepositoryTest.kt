@@ -502,6 +502,30 @@ class RepositoryTest {
     }
 
     @Test
+    fun renamingAUserGroupMovesItsExercisesAndDeletingNeedsItToBeEmpty() = runTest {
+        exercises.addMuscleGroup("Neck")
+        val curl = exercises.createCustomExercise("Neck Curl", MuscleGroup.custom("Neck"), Equipment.OTHER)
+
+        assertFalse("Not while it holds an exercise", exercises.deleteMuscleGroup(MuscleGroup.custom("Neck")))
+        assertFalse("Built-in groups are fixed", exercises.renameMuscleGroup(MuscleGroup.CHEST, "Pecs"))
+        assertFalse("Blank", exercises.renameMuscleGroup(MuscleGroup.custom("Neck"), "  "))
+        exercises.addMuscleGroup("Grip")
+        assertFalse("Another group has the name", exercises.renameMuscleGroup(MuscleGroup.custom("Neck"), "grip"))
+
+        assertTrue(exercises.renameMuscleGroup(MuscleGroup.custom("Neck"), "  Neck and traps "))
+
+        assertEquals(MuscleGroup.custom("Neck and traps"), exercises.getExercise(curl)!!.muscleGroup)
+        val groups = exercises.observeMuscleGroups().first().filter { !it.group.isBuiltIn }
+        assertEquals(listOf("Grip", "Neck and traps"), groups.map { it.group.customName })
+        assertEquals(1, groups.single { it.group.customName == "Neck and traps" }.exerciseCount)
+
+        assertTrue("A change of letter case is allowed", exercises.renameMuscleGroup(MuscleGroup.custom("Grip"), "GRIP"))
+        assertTrue(exercises.deleteCustomExercise(curl))
+        assertTrue(exercises.deleteMuscleGroup(MuscleGroup.custom("Neck and traps")))
+        assertEquals(listOf("GRIP"), exercises.observeMuscleGroups().first().filter { !it.group.isBuiltIn }.map { it.group.customName })
+    }
+
+    @Test
     fun anExerciseKeepsItsTrackingTypeWhenEdited() = runTest {
         val id = exercises.createCustomExercise("Double Unders", MuscleGroup.CARDIO, Equipment.OTHER, TrackingType.TIME_SKIPS)
         assertEquals(TrackingType.TIME_SKIPS, exercises.getExercise(id)!!.tracking)

@@ -50,3 +50,6 @@ data class ExerciseEditorState(
 ) {
     val isEditing: Boolean get() = exerciseId != null
 }
+
+/** The "Rename muscle group" dialog for [group]. [error] is the last rejection, if any. */
+data class RenameMuscleGroupState(val group: MuscleGroup, val error: MuscleGroupNameError? = null)

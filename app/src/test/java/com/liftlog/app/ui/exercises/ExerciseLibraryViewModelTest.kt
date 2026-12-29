@@ -64,6 +64,25 @@ internal class FakeLibraryRepository(initial: List<Exercise>) : ExerciseReposito
         return true
     }
 
+    override suspend fun renameMuscleGroup(group: MuscleGroup, newName: String): Boolean {
+        val oldName = group.customName ?: return false
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return false
+        val others = (customGroups.value + exercises.value.mapNotNull { it.muscleGroup.customName }).filter { it != oldName }
+        if (others.any { it.equals(trimmed, ignoreCase = true) }) return false
+        val target = MuscleGroup.custom(trimmed)
+        exercises.value = exercises.value.map { if (it.muscleGroup == group) it.copy(muscleGroup = target) else it }
+        customGroups.value = customGroups.value.filter { it != oldName } + trimmed
+        return true
+    }
+
+    override suspend fun deleteMuscleGroup(group: MuscleGroup): Boolean {
+        val name = group.customName ?: return false
+        if (exercises.value.any { it.muscleGroup == group }) return false
+        customGroups.value = customGroups.value.filter { it != name }
+        return true
+    }
+
     override suspend fun getExercise(id: Long): Exercise? = exercises.value.firstOrNull { it.id == id }
 
     override suspend fun nameExists(name: String, excludeId: Long?): Boolean =

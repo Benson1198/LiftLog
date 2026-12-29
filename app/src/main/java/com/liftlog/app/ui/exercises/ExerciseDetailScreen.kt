@@ -117,7 +117,7 @@ private fun DetailHeader(state: ExerciseDetailUiState.Content, modifier: Modifie
             val last = stats.lastDate
             Text(
                 text = pluralStringResource(R.plurals.exercise_detail_summary, stats.sessionCount, stats.sessionCount, stats.setCount) +
-                    if (last != null) " · " + stringResource(R.string.exercise_detail_last, relativeDateText(last, state.today)) else "",
+                    if (last != null) stringResource(R.string.previous_cardio_separator) + stringResource(R.string.exercise_detail_last, relativeDateText(last, state.today)) else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

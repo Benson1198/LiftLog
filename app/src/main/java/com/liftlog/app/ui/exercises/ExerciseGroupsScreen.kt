@@ -2,6 +2,7 @@ package com.liftlog.app.ui.exercises
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,11 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +44,7 @@ import com.liftlog.app.R
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.ui.components.ConfirmDialog
 import com.liftlog.app.ui.components.LiftLogTopBar
 import com.liftlog.app.ui.components.TextInputDialog
 import com.liftlog.app.ui.theme.Spacing
@@ -58,6 +67,8 @@ fun ExerciseGroupsScreen(
     val addDialog by viewModel.addDialog.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val renameDialog by viewModel.renameDialog.collectAsStateWithLifecycle()
+    val deleteTarget by viewModel.deleteTarget.collectAsStateWithLifecycle()
     val builtInNames = builtInMuscleGroupLabels()
 
     val searchState = rememberTextFieldState()
@@ -121,12 +132,39 @@ fun ExerciseGroupsScreen(
                         item(key = "recent") { RecentRow(recent = recent, onClick = onExerciseClick) }
                     }
                     items(items = state.groups, key = { it.group.key }) { summary ->
-                        GroupRow(summary = summary, onClick = { onGroupClick(summary.group) })
+                        GroupRow(
+                            summary = summary,
+                            onClick = { onGroupClick(summary.group) },
+                            onRename = { viewModel.onRenameClick(summary.group) },
+                            onDelete = { viewModel.onDeleteClick(summary.group) },
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
         }
+    }
+
+    renameDialog?.let { dialog ->
+        TextInputDialog(
+            title = stringResource(R.string.muscle_group_rename_title),
+            label = stringResource(R.string.muscle_group_name_label),
+            initialText = dialog.group.customName.orEmpty(),
+            errorText = dialog.error?.let { stringResource(it.messageRes()) },
+            onTextEdited = viewModel::onNameEdited,
+            onConfirm = { name -> viewModel.onRenameConfirm(name, builtInNames) },
+            onDismiss = viewModel::onRenameDismiss,
+        )
+    }
+
+    deleteTarget?.let { group ->
+        ConfirmDialog(
+            title = stringResource(R.string.muscle_group_delete_title, group.label()),
+            message = stringResource(R.string.muscle_group_delete_message),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = viewModel::onDeleteConfirm,
+            onDismiss = viewModel::onDeleteDismiss,
+        )
     }
 
     addDialog?.let { dialog ->
@@ -171,6 +209,8 @@ private fun RecentRow(
 private fun GroupRow(
     summary: MuscleGroupSummary,
     onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -194,6 +234,14 @@ private fun GroupRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (!summary.group.isBuiltIn) {
+            GroupMenu(
+                name = summary.group.label(),
+                canDelete = summary.exerciseCount == 0,
+                onRename = onRename,
+                onDelete = onDelete,
+            )
+        }
         // Decorative: the whole row is the button and its text names it.
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -210,3 +258,44 @@ private fun MuscleGroupNameError.messageRes(): Int = when (this) {
 
 private val FAB_CLEARANCE = Spacing.ExtraLarge * 3
 private val ROW_MIN_HEIGHT = Spacing.MinTouchTarget + Spacing.Small
+
+/** The ⋮ menu of a user-added group: rename, or delete once it holds no exercises. */
+@Composable
+private fun GroupMenu(
+    name: String,
+    canDelete: Boolean,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.muscle_group_more, name),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.action_rename)) },
+                onClick = {
+                    expanded = false
+                    onRename()
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(if (canDelete) R.string.action_delete else R.string.muscle_group_delete_blocked),
+                    )
+                },
+                enabled = canDelete,
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}

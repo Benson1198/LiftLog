@@ -184,8 +184,8 @@
         <item quantity="other">%d days ago</item>
     </plurals>
     <string name="previous_set_weight_reps">%1$s × %2$s</string>
-    <string name="previous_sets_separator">, </string>
-    <string name="previous_cardio_separator"> · </string>
+    <string name="previous_sets_separator">", "</string>
+    <string name="previous_cardio_separator">" · "</string>
     <string name="previous_more">…</string>
     <string name="previous_skips">%1$s skips</string>
     <string name="unit_min_short">min</string>
@@ -383,4 +383,10 @@
     <string name="welcome_body">Log your workouts, watch your lifts climb and keep every number on this phone.</string>
     <string name="welcome_change_later">You can change these any time in Settings.</string>
     <string name="welcome_get_started">Get started</string>
+    <string name="action_rename">Rename</string>
+    <string name="muscle_group_more">More options for %1$s</string>
+    <string name="muscle_group_rename_title">Rename muscle group</string>
+    <string name="muscle_group_delete_title">Delete %1$s?</string>
+    <string name="muscle_group_delete_message">This muscle group is empty, so no exercises or history are affected.</string>
+    <string name="muscle_group_delete_blocked">Delete (move or delete its exercises first)</string>
 </resources>
