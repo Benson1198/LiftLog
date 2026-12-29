@@ -5,12 +5,17 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.liftlog.app.data.db.entity.PersonalRecordEntity
 import com.liftlog.app.data.db.entity.RoutineExerciseEntity
 import com.liftlog.app.data.db.entity.WorkoutEntity
 import com.liftlog.app.data.db.entity.WorkoutExerciseEntity
 import com.liftlog.app.data.db.entity.WorkoutSetEntity
+import com.liftlog.app.data.db.relation.RecordCandidateRow
+import com.liftlog.app.data.db.relation.RecordSetRow
 import com.liftlog.app.data.db.relation.WorkoutSummaryRow
 import com.liftlog.app.data.db.relation.WorkoutWithDetails
+import com.liftlog.app.domain.calc.PersonalRecordDetector
+import com.liftlog.app.domain.calc.RecordSet
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -182,6 +187,94 @@ abstract class WorkoutDao {
 
     @Query("DELETE FROM workout_set WHERE id = :id")
     abstract suspend fun deleteSet(id: Long)
+
+    // --- Sets that can set personal records -------------------------------------------------
+    //
+    // A set's personal records are worked out when it is ticked as done and re-worked whenever
+    // something that affects them changes (weight, reps, warm-up flag, un-ticking). The "...AndRefreshRecords"
+    // methods do the change and the re-check in one transaction; the repository uses these.
+    // Deleting a set, workout or exercise removes its records through the foreign keys.
+
+    @Insert
+    abstract suspend fun insertRecord(record: PersonalRecordEntity): Long
+
+    @Query("DELETE FROM personal_record WHERE setId = :setId")
+    abstract suspend fun deleteRecordsForSet(setId: Long)
+
+    @Query(
+        """
+        SELECT we.exerciseId AS exerciseId, s.weightKg AS weightKg, s.reps AS reps,
+            s.isWarmup AS isWarmup, s.completedAt AS completedAt
+        FROM workout_set s
+        INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
+        WHERE s.id = :setId
+        """,
+    )
+    abstract suspend fun getRecordCandidate(setId: Long): RecordCandidateRow?
+
+    /** Every other set of [exerciseId] that can count towards records: ticked, not a warm-up, with weight and reps. */
+    @Query(
+        """
+        SELECT s.weightKg AS weightKg, s.reps AS reps
+        FROM workout_set s
+        INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
+        WHERE we.exerciseId = :exerciseId AND s.id != :excludeSetId
+            AND s.isWarmup = 0 AND s.reps > 0 AND s.weightKg > 0 AND s.completedAt IS NOT NULL
+        """,
+    )
+    abstract suspend fun getRecordHistory(exerciseId: Long, excludeSetId: Long): List<RecordSetRow>
+
+    /** Throws away the set's records and works them out again from its current state. */
+    @Transaction
+    open suspend fun refreshRecords(setId: Long) {
+        deleteRecordsForSet(setId)
+        val set = getRecordCandidate(setId) ?: return
+        val completedAt = set.completedAt ?: return
+        if (set.isWarmup) return
+        val history = getRecordHistory(set.exerciseId, setId).map { RecordSet(it.weightKg, it.reps) }
+        PersonalRecordDetector.detect(RecordSet(set.weightKg, set.reps), history).forEach { record ->
+            insertRecord(
+                PersonalRecordEntity(
+                    exerciseId = set.exerciseId,
+                    type = record.type,
+                    value = record.value,
+                    weightKg = record.weightKg,
+                    setId = setId,
+                    achievedAt = completedAt,
+                ),
+            )
+        }
+    }
+
+    @Transaction
+    open suspend fun setCompletedAtAndRefreshRecords(id: Long, completedAt: Long?) {
+        setCompletedAt(id, completedAt)
+        refreshRecords(id)
+    }
+
+    @Transaction
+    open suspend fun updateWeightAndRepsAndRefreshRecords(id: Long, weightKg: Double, reps: Int) {
+        updateWeightAndReps(id, weightKg, reps)
+        refreshRecords(id)
+    }
+
+    @Transaction
+    open suspend fun updateSetValuesAndRefreshRecords(
+        id: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+    ) {
+        updateSetValues(id, weightKg, reps, isWarmup, note)
+        refreshRecords(id)
+    }
+
+    @Transaction
+    open suspend fun updateWarmupAndRefreshRecords(id: Long, isWarmup: Boolean) {
+        updateWarmup(id, isWarmup)
+        refreshRecords(id)
+    }
 
     @Query("SELECT COALESCE(MAX(position), -1) FROM workout_set WHERE workoutExerciseId = :workoutExerciseId")
     abstract suspend fun maxSetPosition(workoutExerciseId: Long): Int

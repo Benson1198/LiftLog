@@ -162,6 +162,15 @@
     <string name="set_note_hint">Note</string>
     <string name="set_add">Add set</string>
 
+    <!-- Personal records -->
+    <string name="pr_chip_new">NEW PR</string>
+    <string name="pr_chip">PR</string>
+    <string name="pr_type_weight">Heaviest weight</string>
+    <string name="pr_type_one_rep_max">Est. 1RM %1$s</string>
+    <string name="pr_type_reps_at_weight">Most reps at %1$s</string>
+    <string name="pr_summary_cd">Personal record on set %1$d: %2$s</string>
+    <string name="pr_separator">" · "</string>
+
     <!-- Common actions -->
     <string name="action_ok">OK</string>
     <string name="action_back">Back</string>

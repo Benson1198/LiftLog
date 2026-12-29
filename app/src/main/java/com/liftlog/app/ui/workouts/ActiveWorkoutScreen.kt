@@ -184,6 +184,8 @@ private fun ActiveWorkoutContent(
                 ExerciseCard(
                     entry = entry,
                     unit = state.unit,
+                    records = state.records,
+                    isFinished = workout.isFinished,
                     setActions = setActions,
                     onAddSet = { viewModel.onAddSet(entry.id) },
                     onRemove = { dialog = WorkoutDialog.RemoveExercise(entry) },

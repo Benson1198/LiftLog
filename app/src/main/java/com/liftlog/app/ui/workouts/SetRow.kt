@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import com.liftlog.app.R
 import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PersonalRecordType
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.ui.theme.Spacing
@@ -115,6 +117,8 @@ fun SetRow(
     set: WorkoutSet,
     number: Int,
     unit: WeightUnit,
+    records: List<PersonalRecord>,
+    isFinished: Boolean,
     actions: SetActions,
 ) {
     val weightState = rememberTextFieldState(
@@ -172,6 +176,9 @@ fun SetRow(
                 onDelete = { actions.onDelete(set.id) },
             )
         }
+        if (records.isNotEmpty()) {
+            RecordBadge(records = records, number = number, unit = unit, isFinished = isFinished)
+        }
         set.note?.let { note ->
             Text(
                 text = note,
@@ -180,6 +187,66 @@ fun SetRow(
                 modifier = Modifier.padding(start = CellSize + ColumnGap, top = 2.dp),
             )
         }
+    }
+}
+
+/** Amber "NEW PR" chip (just "PR" once the workout is finished) and what the records were. */
+@Composable
+private fun RecordBadge(
+    records: List<PersonalRecord>,
+    number: Int,
+    unit: WeightUnit,
+    isFinished: Boolean,
+) {
+    val extended = MaterialTheme.extendedColors
+    val unitLabel = stringResource(unit.shortLabelRes())
+    val separator = stringResource(R.string.pr_separator)
+    // joinToString's lambda is not inline, so the composable text lookups happen in a plain loop.
+    val parts = mutableListOf<String>()
+    for (record in records.sortedBy { it.type.ordinal }) {
+        parts += recordText(record, unit, unitLabel)
+    }
+    val summary = parts.joinToString(separator)
+    val description = stringResource(R.string.pr_summary_cd, number, summary)
+    Row(
+        modifier = Modifier
+            .padding(start = CellSize + ColumnGap, top = 2.dp, bottom = 2.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(if (isFinished) R.string.pr_chip else R.string.pr_chip_new),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = extended.personalRecord,
+            modifier = Modifier
+                .background(extended.personalRecordContainer, MaterialTheme.shapes.small)
+                .border(BorderStroke(1.dp, extended.personalRecord), MaterialTheme.shapes.small)
+                .padding(horizontal = Spacing.Small, vertical = 2.dp),
+        )
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+@Composable
+private fun recordText(record: PersonalRecord, unit: WeightUnit, unitLabel: String): String {
+    @Composable
+    fun weight(kg: Double) = stringResource(
+        R.string.value_with_unit,
+        NumberText.formatWeight(UnitConverter.fromKg(kg, unit)),
+        unitLabel,
+    )
+    return when (record.type) {
+        PersonalRecordType.WEIGHT -> stringResource(R.string.pr_type_weight)
+        PersonalRecordType.ESTIMATED_ONE_REP_MAX -> stringResource(R.string.pr_type_one_rep_max, weight(record.value))
+        PersonalRecordType.REPS_AT_WEIGHT ->
+            stringResource(R.string.pr_type_reps_at_weight, weight(record.weightKg ?: 0.0))
     }
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.liftlog.app.R
+import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.ui.components.OutlinedSurfaceCard
@@ -36,6 +37,8 @@ import com.liftlog.app.ui.theme.Spacing
 fun ExerciseCard(
     entry: WorkoutExercise,
     unit: WeightUnit,
+    records: Map<Long, List<PersonalRecord>>,
+    isFinished: Boolean,
     setActions: SetActions,
     onAddSet: () -> Unit,
     onRemove: () -> Unit,
@@ -68,6 +71,8 @@ fun ExerciseCard(
                         set = set,
                         number = workingSetNumber.coerceAtLeast(1),
                         unit = unit,
+                        records = records[set.id].orEmpty(),
+                        isFinished = isFinished,
                         actions = setActions,
                     )
                 }

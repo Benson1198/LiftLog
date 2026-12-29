@@ -5,6 +5,8 @@ import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.PersonalRecord
+import com.liftlog.app.domain.model.PersonalRecordType
 import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.Workout
@@ -13,6 +15,7 @@ import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.repository.WorkoutRepository
 import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.FakePersonalRecordRepository
 import com.liftlog.app.testing.FakeRoutineRepository
 import com.liftlog.app.testing.FakeSettingsRepository
 import java.time.LocalDate
@@ -151,6 +154,7 @@ class ActiveWorkoutViewModelTest {
 
     private lateinit var repository: FakeWorkoutRepository
     private lateinit var routines: FakeRoutineRepository
+    private lateinit var personalRecords: FakePersonalRecordRepository
     private lateinit var settings: FakeSettingsRepository
     private lateinit var clock: FakeClock
     private lateinit var savedState: SavedStateHandle
@@ -164,7 +168,8 @@ class ActiveWorkoutViewModelTest {
         clock = FakeClock()
         savedState = SavedStateHandle(mapOf(ActiveWorkoutViewModel.ARG_WORKOUT_ID to WORKOUT_ID))
         routines = FakeRoutineRepository()
-        viewModel = ActiveWorkoutViewModel(savedState, repository, routines, settings, clock)
+        personalRecords = FakePersonalRecordRepository()
+        viewModel = ActiveWorkoutViewModel(savedState, repository, routines, personalRecords, settings, clock)
     }
 
     @After
@@ -177,6 +182,25 @@ class ActiveWorkoutViewModelTest {
     }
 
     private fun sets(): List<WorkoutSet> = repository.workout.value!!.exercises.single().sets
+
+    @Test
+    fun `groups the workout's personal records by the set that set them`() = runTest {
+        collectAll()
+        assertTrue((viewModel.uiState.value as ActiveWorkoutUiState.Content).records.isEmpty())
+
+        fun record(id: Long, setId: Long, type: PersonalRecordType) =
+            PersonalRecord(id, exerciseId = 1L, type = type, value = 100.0, weightKg = null, setId = setId, achievedAt = 0L)
+        personalRecords.records.value = listOf(
+            record(1, setId = 10, type = PersonalRecordType.WEIGHT),
+            record(2, setId = 10, type = PersonalRecordType.ESTIMATED_ONE_REP_MAX),
+            record(3, setId = 11, type = PersonalRecordType.WEIGHT),
+        )
+
+        val records = (viewModel.uiState.value as ActiveWorkoutUiState.Content).records
+        assertEquals(setOf(10L, 11L), records.keys)
+        assertEquals(2, records.getValue(10L).size)
+        assertEquals(1, records.getValue(11L).size)
+    }
 
     @Test
     fun `shows the workout with the chosen unit`() = runTest {

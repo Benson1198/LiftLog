@@ -5,12 +5,14 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.repository.ExerciseRepository
+import com.liftlog.app.domain.repository.PersonalRecordRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
@@ -84,6 +86,16 @@ class FakeRoutineRepository(initial: List<Routine> = emptyList()) : RoutineRepos
 }
 
 /** Serves a fixed set of exercises; creating, editing or deleting them is not needed by the tests using it. */
+/** Records are set directly by tests through [records]; the same list is returned for every workout/exercise. */
+class FakePersonalRecordRepository(initial: List<PersonalRecord> = emptyList()) : PersonalRecordRepository {
+    val records = MutableStateFlow(initial)
+
+    override fun observeForWorkout(workoutId: Long): Flow<List<PersonalRecord>> = records
+
+    override fun observeForExercise(exerciseId: Long): Flow<List<PersonalRecord>> =
+        records.map { list -> list.filter { it.exerciseId == exerciseId } }
+}
+
 class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseRepository {
     override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> = MutableStateFlow(all)
 

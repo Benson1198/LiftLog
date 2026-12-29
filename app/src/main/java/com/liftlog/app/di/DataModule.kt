@@ -17,12 +17,14 @@ import com.liftlog.app.data.prefs.settingsDataStore
 import com.liftlog.app.data.repository.BodyWeightRepositoryImpl
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.data.repository.ExerciseRepositoryImpl
+import com.liftlog.app.data.repository.PersonalRecordRepositoryImpl
 import com.liftlog.app.data.repository.ProgressRepositoryImpl
 import com.liftlog.app.data.repository.RoutineRepositoryImpl
 import com.liftlog.app.data.repository.SystemClock
 import com.liftlog.app.data.repository.WorkoutRepositoryImpl
 import com.liftlog.app.domain.repository.BodyWeightRepository
 import com.liftlog.app.domain.repository.ExerciseRepository
+import com.liftlog.app.domain.repository.PersonalRecordRepository
 import com.liftlog.app.domain.repository.ProgressRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
@@ -88,6 +90,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindProgressRepository(impl: ProgressRepositoryImpl): ProgressRepository
+
+    @Binds
+    abstract fun bindPersonalRecordRepository(impl: PersonalRecordRepositoryImpl): PersonalRecordRepository
 
     @Binds
     abstract fun bindClock(impl: SystemClock): Clock

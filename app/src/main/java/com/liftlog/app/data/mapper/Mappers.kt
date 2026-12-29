@@ -2,6 +2,7 @@ package com.liftlog.app.data.mapper
 
 import com.liftlog.app.data.db.entity.BodyWeightEntity
 import com.liftlog.app.data.db.entity.ExerciseEntity
+import com.liftlog.app.data.db.entity.PersonalRecordEntity
 import com.liftlog.app.data.db.entity.WorkoutSetEntity
 import com.liftlog.app.data.db.relation.RoutineExerciseWithExercise
 import com.liftlog.app.data.db.relation.RoutineWithExercises
@@ -10,6 +11,7 @@ import com.liftlog.app.data.db.relation.WorkoutSummaryRow
 import com.liftlog.app.data.db.relation.WorkoutWithDetails
 import com.liftlog.app.domain.model.BodyWeightEntry
 import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.RoutineExercise
 import com.liftlog.app.domain.model.Workout
@@ -31,6 +33,16 @@ fun Exercise.toEntity() = ExerciseEntity(
     muscleGroup = muscleGroup,
     equipment = equipment,
     isCustom = isCustom,
+)
+
+fun PersonalRecordEntity.toDomain() = PersonalRecord(
+    id = id,
+    exerciseId = exerciseId,
+    type = type,
+    value = value,
+    weightKg = weightKg,
+    setId = setId,
+    achievedAt = achievedAt,
 )
 
 fun WorkoutSetEntity.toDomain() = WorkoutSet(

@@ -88,19 +88,25 @@ class WorkoutRepositoryImpl @Inject constructor(
         reps: Int,
         isWarmup: Boolean,
         note: String?,
-    ) = workoutDao.updateSetValues(setId, weightKg, reps, isWarmup, note?.trim()?.takeIf { it.isNotEmpty() })
+    ) = workoutDao.updateSetValuesAndRefreshRecords(
+        setId,
+        weightKg,
+        reps,
+        isWarmup,
+        note?.trim()?.takeIf { it.isNotEmpty() },
+    )
 
     override suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int) =
-        workoutDao.updateWeightAndReps(setId, weightKg, reps)
+        workoutDao.updateWeightAndRepsAndRefreshRecords(setId, weightKg, reps)
 
     override suspend fun setSetWarmup(setId: Long, isWarmup: Boolean) =
-        workoutDao.updateWarmup(setId, isWarmup)
+        workoutDao.updateWarmupAndRefreshRecords(setId, isWarmup)
 
     override suspend fun setSetNote(setId: Long, note: String?) =
         workoutDao.updateNote(setId, note?.trim()?.takeIf { it.isNotEmpty() })
 
     override suspend fun setSetCompleted(setId: Long, completed: Boolean) =
-        workoutDao.setCompletedAt(setId, if (completed) clock.nowMillis() else null)
+        workoutDao.setCompletedAtAndRefreshRecords(setId, if (completed) clock.nowMillis() else null)
 
     override suspend fun duplicateSet(setId: Long): Long? = workoutDao.duplicateSetAtEnd(setId)
 

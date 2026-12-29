@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.liftlog.app.data.repository.Clock
 import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
+import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSet
+import com.liftlog.app.domain.repository.PersonalRecordRepository
 import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -35,6 +38,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val workouts: WorkoutRepository,
     private val routines: RoutineRepository,
+    personalRecords: PersonalRecordRepository,
     private val settings: SettingsRepository,
     private val clock: Clock,
 ) : ViewModel() {
@@ -43,11 +47,18 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private val workout: Flow<Workout?> = workouts.observeWorkout(workoutId)
 
-    val uiState: StateFlow<ActiveWorkoutUiState> = combine(workout, settings.weightUnit) { workout, unit ->
+    private val records: Flow<Map<Long, List<PersonalRecord>>> =
+        personalRecords.observeForWorkout(workoutId).map { list -> list.groupBy { it.setId } }
+
+    val uiState: StateFlow<ActiveWorkoutUiState> = combine(
+        workout,
+        settings.weightUnit,
+        records,
+    ) { workout, unit, records ->
         if (workout == null) {
             ActiveWorkoutUiState.NotFound
         } else {
-            ActiveWorkoutUiState.Content(workout = workout, unit = unit)
+            ActiveWorkoutUiState.Content(workout = workout, unit = unit, records = records)
         }
     }.stateIn(
         scope = viewModelScope,

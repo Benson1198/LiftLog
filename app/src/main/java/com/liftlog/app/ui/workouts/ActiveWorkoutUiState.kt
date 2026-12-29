@@ -1,5 +1,6 @@
 package com.liftlog.app.ui.workouts
 
+import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WeightUnit
 
@@ -12,5 +13,7 @@ sealed interface ActiveWorkoutUiState {
     data class Content(
         val workout: Workout,
         val unit: WeightUnit,
+        /** Personal records set by this workout's sets, grouped by set id. */
+        val records: Map<Long, List<PersonalRecord>> = emptyMap(),
     ) : ActiveWorkoutUiState
 }
