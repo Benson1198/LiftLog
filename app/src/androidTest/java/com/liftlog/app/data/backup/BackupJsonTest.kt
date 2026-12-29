@@ -2,6 +2,7 @@ package com.liftlog.app.data.backup
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liftlog.app.domain.model.BackupError
+import com.liftlog.app.domain.model.TrackingType
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -136,6 +137,43 @@ class BackupJsonTest {
         val weights = root.getJSONArray("bodyWeights")
         weights.getJSONObject(1).put("date", weights.getJSONObject(0).getString("date"))
         assertRejected(BackupError.DAMAGED, root.toString())
+    }
+
+    @Test
+    fun cardioValuesAndTrackingTypesAreWrittenToTheFile() {
+        val root = encoded()
+        val treadmill = root.getJSONArray("exercises").getJSONObject(2)
+        assertEquals("CARDIO", treadmill.getString("tracking"))
+        val cardioSet = root.getJSONArray("sets").getJSONObject(3)
+        assertEquals(1_800, cardioSet.getInt("durationSec"))
+        assertEquals(5_200.5, cardioSet.getDouble("distanceM"), 0.0)
+        assertEquals(320, cardioSet.getInt("calories"))
+    }
+
+    @Test
+    fun aBackupMadeBeforeCardioTrackingStillRestores() {
+        val root = encoded()
+        val exercises = root.getJSONArray("exercises")
+        for (i in 0 until exercises.length()) exercises.getJSONObject(i).remove("tracking")
+        val sets = root.getJSONArray("sets")
+        for (i in 0 until sets.length()) {
+            sets.getJSONObject(i).apply { remove("durationSec"); remove("distanceM"); remove("calories") }
+        }
+
+        val restored = BackupJson.decode(root.toString())
+
+        assertEquals(true, restored.exercises.all { it.tracking == TrackingType.WEIGHT_REPS })
+        assertEquals(true, restored.sets.all { it.durationSec == 0 && it.distanceM == 0.0 && it.calories == 0 })
+        assertEquals(sample.sets.map { it.weightKg to it.reps }, restored.sets.map { it.weightKg to it.reps })
+    }
+
+    @Test
+    fun badCardioFieldsAreDamaged() {
+        assertRejected(BackupError.DAMAGED, mutated("exercises") { it.put("tracking", "SWIMMING") })
+        assertRejected(BackupError.DAMAGED, mutated("sets") { it.put("durationSec", "long") })
+        assertRejected(BackupError.DAMAGED, mutated("sets") { it.put("durationSec", -1) })
+        assertRejected(BackupError.DAMAGED, mutated("sets") { it.put("distanceM", -0.5) })
+        assertRejected(BackupError.DAMAGED, mutated("sets") { it.put("calories", -3) })
     }
 
     @Test

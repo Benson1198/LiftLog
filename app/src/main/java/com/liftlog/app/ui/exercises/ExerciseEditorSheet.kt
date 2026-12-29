@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.ui.theme.Spacing
 import kotlinx.coroutines.flow.drop
 
@@ -50,6 +51,7 @@ fun ExerciseEditorSheet(
     onNameEdited: () -> Unit,
     onMuscleGroupSelected: (MuscleGroup) -> Unit,
     onEquipmentSelected: (Equipment) -> Unit,
+    onTrackingSelected: (TrackingType) -> Unit,
     onSave: (name: String) -> Unit,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
@@ -122,6 +124,16 @@ fun ExerciseEditorSheet(
                         selected = equipment == state.equipment,
                         onClick = { onEquipmentSelected(equipment) },
                         label = { Text(text = stringResource(equipment.labelRes())) },
+                    )
+                }
+            }
+
+            ChipGroup(label = stringResource(R.string.exercise_field_tracking)) {
+                TrackingType.entries.forEach { tracking ->
+                    FilterChip(
+                        selected = tracking == state.tracking,
+                        onClick = { onTrackingSelected(tracking) },
+                        label = { Text(text = stringResource(tracking.labelRes())) },
                     )
                 }
             }

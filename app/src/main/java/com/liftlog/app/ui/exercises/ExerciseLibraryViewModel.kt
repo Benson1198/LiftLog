@@ -7,6 +7,7 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.repository.ExerciseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -90,6 +91,8 @@ class ExerciseLibraryViewModel @Inject constructor(
         _editor.value = ExerciseEditorState(
             muscleGroup = group,
             equipment = equipment.value ?: Equipment.BARBELL,
+            // New cardio exercises start with time, distance and calories; the user can still change it.
+            tracking = if (group == MuscleGroup.CARDIO) TrackingType.CARDIO else TrackingType.WEIGHT_REPS,
         )
     }
 
@@ -101,6 +104,7 @@ class ExerciseLibraryViewModel @Inject constructor(
             name = exercise.name,
             muscleGroup = exercise.muscleGroup,
             equipment = exercise.equipment,
+            tracking = exercise.tracking,
         )
     }
 
@@ -110,6 +114,8 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun onEditorMuscleGroupSelected(group: MuscleGroup) = updateEditor { it.copy(muscleGroup = group) }
 
     fun onEditorEquipmentSelected(equipment: Equipment) = updateEditor { it.copy(equipment = equipment) }
+
+    fun onEditorTrackingSelected(tracking: TrackingType) = updateEditor { it.copy(tracking = tracking) }
 
     fun onEditorDismiss() {
         _editor.value = null
@@ -125,7 +131,7 @@ class ExerciseLibraryViewModel @Inject constructor(
                 repository.nameExists(name, state.exerciseId) ->
                     updateEditor { it.copy(nameError = ExerciseNameError.TAKEN) }
                 state.exerciseId == null -> {
-                    repository.createCustomExercise(name, state.muscleGroup, state.equipment)
+                    repository.createCustomExercise(name, state.muscleGroup, state.equipment, state.tracking)
                     _editor.value = null
                 }
                 else -> {
@@ -136,6 +142,7 @@ class ExerciseLibraryViewModel @Inject constructor(
                             muscleGroup = state.muscleGroup,
                             equipment = state.equipment,
                             isCustom = true,
+                            tracking = state.tracking,
                         ),
                     )
                     _editor.value = null

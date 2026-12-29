@@ -1,5 +1,6 @@
 package com.liftlog.app.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -7,6 +8,7 @@ import androidx.room.PrimaryKey
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.TrackingType
 import java.time.LocalDate
 
 @Entity(
@@ -19,6 +21,7 @@ data class ExerciseEntity(
     val muscleGroup: MuscleGroup,
     val equipment: Equipment,
     val isCustom: Boolean,
+    @ColumnInfo(defaultValue = "WEIGHT_REPS") val tracking: TrackingType = TrackingType.WEIGHT_REPS,
 )
 
 /**
@@ -132,6 +135,12 @@ data class WorkoutSetEntity(
     val isWarmup: Boolean,
     val note: String?,
     val completedAt: Long?,
+    /** Cardio: time, in seconds. */
+    @ColumnInfo(defaultValue = "0") val durationSec: Int = 0,
+    /** Cardio: distance, in meters. */
+    @ColumnInfo(defaultValue = "0") val distanceM: Double = 0.0,
+    /** Cardio: calories burned. */
+    @ColumnInfo(defaultValue = "0") val calories: Int = 0,
 )
 
 @Entity(

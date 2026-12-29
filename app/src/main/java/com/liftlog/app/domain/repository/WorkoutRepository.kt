@@ -53,12 +53,18 @@ interface WorkoutRepository {
         reps: Int,
         isWarmup: Boolean = false,
         note: String? = null,
+        durationSeconds: Int = 0,
+        distanceMeters: Double = 0.0,
+        calories: Int = 0,
     ): Long
 
     suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?)
 
     /** Changes only weight (kg) and reps of a set. */
     suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int)
+
+    /** Changes only the cardio values of a set: time (seconds), distance (meters) and calories. */
+    suspend fun updateSetCardioValues(setId: Long, durationSeconds: Int, distanceMeters: Double, calories: Int)
 
     suspend fun setSetWarmup(setId: Long, isWarmup: Boolean)
 

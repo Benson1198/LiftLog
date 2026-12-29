@@ -6,6 +6,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.repository.ExerciseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,9 +63,14 @@ internal class FakeLibraryRepository(initial: List<Exercise>) : ExerciseReposito
     override suspend fun nameExists(name: String, excludeId: Long?): Boolean =
         exercises.value.any { it.id != excludeId && it.name.equals(name.trim(), ignoreCase = true) }
 
-    override suspend fun createCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment): Long {
+    override suspend fun createCustomExercise(
+        name: String,
+        muscleGroup: MuscleGroup,
+        equipment: Equipment,
+        tracking: TrackingType,
+    ): Long {
         val id = nextId++
-        exercises.value += Exercise(id, name.trim(), muscleGroup, equipment, isCustom = true)
+        exercises.value += Exercise(id, name.trim(), muscleGroup, equipment, isCustom = true, tracking = tracking)
         return id
     }
 
@@ -209,6 +215,28 @@ class ExerciseLibraryViewModelTest {
         viewModel.onAddClick()
 
         assertEquals(Equipment.BARBELL, viewModel.editor.value!!.equipment)
+    }
+
+    @Test
+    fun `a new exercise logs weight and reps, but in the cardio group it starts with time, distance and calories`() = runTest {
+        viewModel.onAddClick()
+        assertEquals(TrackingType.WEIGHT_REPS, viewModel.editor.value!!.tracking)
+
+        val cardioViewModel = viewModelFor(MuscleGroup.CARDIO)
+        cardioViewModel.onAddClick()
+        assertEquals(TrackingType.CARDIO, cardioViewModel.editor.value!!.tracking)
+    }
+
+    @Test
+    fun `the chosen tracking type is saved with a new exercise and kept when editing`() = runTest {
+        viewModel.onAddClick()
+        viewModel.onEditorTrackingSelected(TrackingType.TIME_SKIPS)
+        viewModel.onSaveClick("Double Unders")
+        val created = repository.exercises.value.single { it.name == "Double Unders" }
+        assertEquals(TrackingType.TIME_SKIPS, created.tracking)
+
+        viewModel.onExerciseClick(created)
+        assertEquals(TrackingType.TIME_SKIPS, viewModel.editor.value!!.tracking)
     }
 
     @Test

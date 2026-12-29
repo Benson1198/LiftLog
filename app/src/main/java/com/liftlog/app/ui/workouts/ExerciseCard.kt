@@ -59,7 +59,7 @@ fun ExerciseCard(
             }
 
             if (entry.sets.isNotEmpty()) {
-                SetHeaderRow(unit = unit)
+                SetHeaderRow(unit = unit, tracking = entry.exercise.tracking)
             }
 
             // Working sets are numbered 1, 2, 3...; warm-ups show "W" and do not take a number.
@@ -71,6 +71,7 @@ fun ExerciseCard(
                         set = set,
                         number = workingSetNumber.coerceAtLeast(1),
                         unit = unit,
+                        tracking = entry.exercise.tracking,
                         records = records[set.id].orEmpty(),
                         isFinished = isFinished,
                         actions = setActions,

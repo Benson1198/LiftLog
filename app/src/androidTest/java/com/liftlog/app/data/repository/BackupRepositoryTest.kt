@@ -65,7 +65,7 @@ class BackupRepositoryTest {
         val result = restore(targetBackups, export(sourceBackups))
 
         assertEquals(
-            BackupResult.Success(BackupSummary(exercises = 2, routines = 1, workouts = 2, sets = 3, bodyWeights = 2)),
+            BackupResult.Success(BackupSummary(exercises = 4, routines = 1, workouts = 2, sets = 4, bodyWeights = 2)),
             result,
         )
         assertEquals(sample, target.backupDao().snapshot())
@@ -149,6 +149,6 @@ class BackupRepositoryTest {
 
         assertEquals("liftlog-backup", root.getString("format"))
         assertEquals(123_456L, root.getLong("exportedAt"))
-        assertEquals(3, root.getJSONArray("sets").length())
+        assertEquals(4, root.getJSONArray("sets").length())
     }
 }

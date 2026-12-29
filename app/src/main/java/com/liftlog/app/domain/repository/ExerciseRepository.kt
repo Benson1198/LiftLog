@@ -5,6 +5,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.domain.model.TrackingType
 import kotlinx.coroutines.flow.Flow
 
 interface ExerciseRepository {
@@ -29,7 +30,12 @@ interface ExerciseRepository {
     suspend fun nameExists(name: String, excludeId: Long? = null): Boolean
 
     /** Creates a user exercise and returns its id. [name] is trimmed. */
-    suspend fun createCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment): Long
+    suspend fun createCustomExercise(
+        name: String,
+        muscleGroup: MuscleGroup,
+        equipment: Equipment,
+        tracking: TrackingType = TrackingType.WEIGHT_REPS,
+    ): Long
 
     /** Updates a user exercise. Preloaded exercises are left unchanged. */
     suspend fun updateCustomExercise(exercise: Exercise)

@@ -15,8 +15,8 @@ object ExerciseSeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         ExerciseSeed.all.forEach { seed ->
             db.execSQL(
-                "INSERT INTO exercise (name, muscleGroup, equipment, isCustom) VALUES (?, ?, ?, 0)",
-                arrayOf<Any>(seed.name, seed.muscleGroup.key, seed.equipment.name),
+                "INSERT INTO exercise (name, muscleGroup, equipment, isCustom, tracking) VALUES (?, ?, ?, 0, ?)",
+                arrayOf<Any>(seed.name, seed.muscleGroup.key, seed.equipment.name, seed.tracking.name),
             )
         }
     }

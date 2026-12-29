@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liftlog.app.data.db.seed.ExerciseSeed
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.TrackingType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -31,6 +32,20 @@ class ExerciseDaoTest {
         assertEquals(ExerciseSeed.all.size, all.size)
         assertTrue("Seeded exercises must not be custom", all.none { it.isCustom })
         assertTrue(all.any { it.name == "Barbell Bench Press" && it.muscleGroup == MuscleGroup.CHEST })
+    }
+
+    @Test
+    fun seededCardioExercisesLogCardioValuesAndEverythingElseWeightAndReps() = runTest {
+        db = createSeededInMemoryDatabase()
+        val all = db.exerciseDao().observeFiltered("", null, null).first()
+        val tracking = all.associate { it.name to it.tracking }
+
+        listOf("Treadmill Run", "Stationary Bike", "Rowing Machine", "Elliptical").forEach { name ->
+            assertEquals(name, TrackingType.CARDIO, tracking[name])
+        }
+        assertEquals(TrackingType.TIME_SKIPS, tracking["Jump Rope"])
+        assertEquals(TrackingType.WEIGHT_REPS, tracking["Barbell Bench Press"])
+        assertEquals(5, all.count { it.tracking != TrackingType.WEIGHT_REPS })
     }
 
     @Test

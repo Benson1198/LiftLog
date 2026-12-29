@@ -11,6 +11,7 @@ import com.liftlog.app.data.db.entity.WorkoutSetEntity
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.TrackingType
 import java.time.LocalDate
 
 /**
@@ -21,6 +22,8 @@ fun sampleBackupData() = BackupData(
     exercises = listOf(
         ExerciseEntity(1, "Bench", MuscleGroup.CHEST, Equipment.BARBELL, isCustom = false),
         ExerciseEntity(2, "Custom \"row\" ünïcode \\ /", MuscleGroup.BACK, Equipment.DUMBBELL, isCustom = true),
+        ExerciseEntity(3, "Treadmill", MuscleGroup.CARDIO, Equipment.MACHINE, isCustom = false, tracking = TrackingType.CARDIO),
+        ExerciseEntity(4, "Jump Rope", MuscleGroup.CARDIO, Equipment.OTHER, isCustom = false, tracking = TrackingType.TIME_SKIPS),
     ),
     routines = listOf(RoutineEntity(1, "Push")),
     routineExercises = listOf(
@@ -50,11 +53,16 @@ fun sampleBackupData() = BackupData(
     workoutExercises = listOf(
         WorkoutExerciseEntity(1, workoutId = 1, exerciseId = 1, position = 0),
         WorkoutExerciseEntity(2, workoutId = 2, exerciseId = 2, position = 0),
+        WorkoutExerciseEntity(3, workoutId = 1, exerciseId = 3, position = 1),
     ),
     sets = listOf(
         WorkoutSetEntity(1, 1, 0, 80.0, 8, isWarmup = false, note = "note", completedAt = 3_000L),
         WorkoutSetEntity(2, 1, 1, 82.5, 5, isWarmup = true, note = null, completedAt = null),
         WorkoutSetEntity(3, 2, 0, 0.0, 0, isWarmup = false, note = null, completedAt = null),
+        WorkoutSetEntity(
+            4, 3, 0, 0.0, 0, isWarmup = false, note = null, completedAt = 4_000L,
+            durationSec = 1_800, distanceM = 5_200.5, calories = 320,
+        ),
     ),
     bodyWeights = listOf(
         BodyWeightEntity(1, LocalDate.of(2026, 12, 1), 80.5),

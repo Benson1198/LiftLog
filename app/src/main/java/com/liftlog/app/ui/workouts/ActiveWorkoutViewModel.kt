@@ -8,6 +8,7 @@ import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.RoutineRules
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.repository.PersonalRecordRepository
@@ -173,6 +174,9 @@ class ActiveWorkoutViewModel @Inject constructor(
                 workoutExerciseId = workoutExerciseId,
                 weightKg = last?.weightKg ?: 0.0,
                 reps = last?.reps ?: 0,
+                durationSeconds = last?.durationSeconds ?: 0,
+                distanceMeters = last?.distanceMeters ?: 0.0,
+                calories = last?.calories ?: 0,
             )
         }
     }
@@ -206,6 +210,28 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Saves the typed cardio values: time in minutes, distance in the user's distance unit (km or mi)
+     * and calories. As with [onSetValuesChange], each field is judged on its own and text that is not
+     * a valid number leaves what is stored alone.
+     */
+    fun onCardioValuesChange(setId: Long, minutesText: String, distanceText: String, caloriesText: String) {
+        viewModelScope.launch {
+            val unit = settings.weightUnit.first()
+            val seconds = NumberText.parseMinutes(minutesText)
+            val meters = NumberText.parseDistanceMeters(distanceText, unit)
+            val calories = NumberText.parseCalories(caloriesText)
+            if (seconds == null && meters == null && calories == null) return@launch
+            val stored = currentSet(setId) ?: return@launch
+            workouts.updateSetCardioValues(
+                setId = setId,
+                durationSeconds = seconds ?: stored.durationSeconds,
+                distanceMeters = meters ?: stored.distanceMeters,
+                calories = calories ?: stored.calories,
+            )
+        }
+    }
+
     fun onToggleWarmup(set: WorkoutSet) {
         viewModelScope.launch { workouts.setSetWarmup(set.id, !set.isWarmup) }
     }
@@ -216,10 +242,15 @@ class ActiveWorkoutViewModel @Inject constructor(
      */
     fun onToggleCompleted(set: WorkoutSet) {
         val completing = !set.isCompleted
-        val inProgress = (uiState.value as? ActiveWorkoutUiState.Content)?.workout?.isFinished == false
+        val content = uiState.value as? ActiveWorkoutUiState.Content
+        val inProgress = content?.workout?.isFinished == false
+        // A treadmill run or a bike ride is one long effort, so there is nothing to rest between.
+        val tracking = content?.workout?.exercises?.firstOrNull { entry -> entry.sets.any { it.id == set.id } }
+            ?.exercise?.tracking
+        val restsBetweenSets = tracking != TrackingType.CARDIO
         viewModelScope.launch {
             workouts.setSetCompleted(set.id, completing)
-            if (completing && inProgress) {
+            if (completing && inProgress && restsBetweenSets) {
                 val rest = settings.restTimer.first()
                 if (rest.enabled) restTimer.start(rest.seconds)
             }

@@ -4,6 +4,7 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.domain.model.TrackingType
 
 /** The muscle-group list, the first screen of the library and of the exercise picker. */
 sealed interface ExerciseGroupsUiState {
@@ -43,6 +44,7 @@ data class ExerciseEditorState(
     val name: String = "",
     val muscleGroup: MuscleGroup = MuscleGroup.CHEST,
     val equipment: Equipment = Equipment.BARBELL,
+    val tracking: TrackingType = TrackingType.WEIGHT_REPS,
     val nameError: ExerciseNameError? = null,
     val confirmingDelete: Boolean = false,
 ) {

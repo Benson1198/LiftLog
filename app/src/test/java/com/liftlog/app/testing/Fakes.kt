@@ -6,6 +6,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.RestTimerRules
 import com.liftlog.app.domain.model.RestTimerSettings
@@ -156,7 +157,12 @@ class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseReposito
 
     override suspend fun nameExists(name: String, excludeId: Long?): Boolean = error("Not used by this test")
 
-    override suspend fun createCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment): Long =
+    override suspend fun createCustomExercise(
+        name: String,
+        muscleGroup: MuscleGroup,
+        equipment: Equipment,
+        tracking: TrackingType,
+    ): Long =
         error("Not used by this test")
 
     override suspend fun updateCustomExercise(exercise: Exercise): Unit = error("Not used by this test")
@@ -179,7 +185,17 @@ abstract class UnsupportedWorkoutRepository : WorkoutRepository {
     override suspend fun deleteWorkout(id: Long): Unit = unsupported()
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long = unsupported()
     override suspend fun removeExercise(workoutExerciseId: Long): Unit = unsupported()
-    override suspend fun addSet(workoutExerciseId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?): Long =
+    override suspend fun addSet(
+        workoutExerciseId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+        durationSeconds: Int,
+        distanceMeters: Double,
+        calories: Int,
+    ): Long = unsupported()
+    override suspend fun updateSetCardioValues(setId: Long, durationSeconds: Int, distanceMeters: Double, calories: Int): Unit =
         unsupported()
     override suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?): Unit = unsupported()
     override suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int): Unit = unsupported()

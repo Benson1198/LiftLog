@@ -10,6 +10,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.repository.ExerciseRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -64,12 +65,14 @@ class ExerciseRepositoryImpl @Inject constructor(
         name: String,
         muscleGroup: MuscleGroup,
         equipment: Equipment,
+        tracking: TrackingType,
     ): Long = dao.insert(
         ExerciseEntity(
             name = name.trim(),
             muscleGroup = muscleGroup,
             equipment = equipment,
             isCustom = true,
+            tracking = tracking,
         ),
     )
 

@@ -111,6 +111,7 @@ fun ExerciseLibraryScreen(
             onNameEdited = viewModel::onEditorNameEdited,
             onMuscleGroupSelected = viewModel::onEditorMuscleGroupSelected,
             onEquipmentSelected = viewModel::onEditorEquipmentSelected,
+            onTrackingSelected = viewModel::onEditorTrackingSelected,
             onSave = viewModel::onSaveClick,
             onDismiss = viewModel::onEditorDismiss,
             onDelete = viewModel::onDeleteClick,

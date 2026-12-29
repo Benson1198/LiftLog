@@ -1,5 +1,6 @@
 package com.liftlog.app.domain.calc
 
+import com.liftlog.app.domain.model.WeightUnit
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -34,6 +35,55 @@ object NumberText {
         val value = cleaned.toDoubleOrNull() ?: return null
         return value.takeIf { it.isFinite() && it >= 0.0 && it <= MAX_TYPED_WEIGHT }
     }
+
+    /** Field text for a stored time: seconds shown as minutes ("90" seconds -> "1.5"); zero is an empty field. */
+    fun minutesFieldText(seconds: Int): String = if (seconds == 0) "" else formatWeight(seconds / SECONDS_PER_MINUTE)
+
+    /** Field text for a stored distance in meters, shown in [unit]'s distance unit (km or mi); zero is an empty field. */
+    fun distanceFieldText(meters: Double, unit: WeightUnit): String =
+        if (meters == 0.0) "" else formatWeight(UnitConverter.metersToDistance(meters, unit))
+
+    /** The largest time accepted in a field: 24 hours, in minutes. */
+    const val MAX_TYPED_MINUTES = 1_440.0
+
+    /** The largest distance accepted in a field, in km or mi. */
+    const val MAX_TYPED_DISTANCE = 10_000.0
+
+    /** The largest calorie count accepted in a field. */
+    const val MAX_TYPED_CALORIES = 100_000
+
+    /**
+     * Parses typed minutes (decimals allowed: "1.5" is 90 seconds) into whole seconds. A blank field counts as 0;
+     * negatives, non-numbers and more than [MAX_TYPED_MINUTES] return null.
+     */
+    fun parseMinutes(text: String): Int? {
+        val cleaned = text.trim().replace(',', '.')
+        if (cleaned.isEmpty()) return 0
+        val value = cleaned.toDoubleOrNull() ?: return null
+        if (!value.isFinite() || value < 0.0 || value > MAX_TYPED_MINUTES) return null
+        return Math.round(value * SECONDS_PER_MINUTE).toInt()
+    }
+
+    /**
+     * Parses a typed distance in [unit]'s distance unit (km for kg, miles for lb) into meters. A blank field counts as 0;
+     * negatives, non-numbers and more than [MAX_TYPED_DISTANCE] return null.
+     */
+    fun parseDistanceMeters(text: String, unit: WeightUnit): Double? {
+        val cleaned = text.trim().replace(',', '.')
+        if (cleaned.isEmpty()) return 0.0
+        val value = cleaned.toDoubleOrNull() ?: return null
+        if (!value.isFinite() || value < 0.0 || value > MAX_TYPED_DISTANCE) return null
+        return UnitConverter.distanceToMeters(value, unit)
+    }
+
+    /** Parses typed calories. A blank field counts as 0; negatives, non-numbers and more than [MAX_TYPED_CALORIES] return null. */
+    fun parseCalories(text: String): Int? {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return 0
+        return cleaned.toIntOrNull()?.takeIf { it in 0..MAX_TYPED_CALORIES }
+    }
+
+    private const val SECONDS_PER_MINUTE = 60.0
 
     /** Parses typed reps. A blank field counts as 0; negatives, non-numbers and more than [MAX_TYPED_REPS] return null. */
     fun parseReps(text: String): Int? {

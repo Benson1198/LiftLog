@@ -23,11 +23,15 @@ import com.liftlog.app.domain.model.MuscleGroup.Companion.HAMSTRINGS
 import com.liftlog.app.domain.model.MuscleGroup.Companion.QUADS
 import com.liftlog.app.domain.model.MuscleGroup.Companion.SHOULDERS
 import com.liftlog.app.domain.model.MuscleGroup.Companion.TRICEPS
+import com.liftlog.app.domain.model.TrackingType
+import com.liftlog.app.domain.model.TrackingType.CARDIO as CARDIO_TRACKING
+import com.liftlog.app.domain.model.TrackingType.TIME_SKIPS
 
 data class SeedExercise(
     val name: String,
     val muscleGroup: MuscleGroup,
     val equipment: Equipment,
+    val tracking: TrackingType = TrackingType.WEIGHT_REPS,
 )
 
 /**
@@ -160,10 +164,12 @@ object ExerciseSeed {
         SeedExercise("Resistance Band Pull-Apart", SHOULDERS, BAND),
 
         // Cardio
-        SeedExercise("Treadmill Run", CARDIO, MACHINE),
-        SeedExercise("Stationary Bike", CARDIO, MACHINE),
-        SeedExercise("Rowing Machine", CARDIO, MACHINE),
-        SeedExercise("Elliptical", CARDIO, MACHINE),
-        SeedExercise("Jump Rope", CARDIO, OTHER),
+        // Logged with time, distance and calories (jump rope: time and skips) instead of weight and reps.
+        // MIGRATION_2_3 sets the same types for databases created before cardio tracking existed.
+        SeedExercise("Treadmill Run", CARDIO, MACHINE, CARDIO_TRACKING),
+        SeedExercise("Stationary Bike", CARDIO, MACHINE, CARDIO_TRACKING),
+        SeedExercise("Rowing Machine", CARDIO, MACHINE, CARDIO_TRACKING),
+        SeedExercise("Elliptical", CARDIO, MACHINE, CARDIO_TRACKING),
+        SeedExercise("Jump Rope", CARDIO, OTHER, TIME_SKIPS),
     )
 }

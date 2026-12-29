@@ -1,6 +1,7 @@
 package com.liftlog.app.data.db.seed
 
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.TrackingType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,22 @@ class ExerciseSeedTest {
     fun `every muscle group has at least one seed exercise`() {
         val covered = ExerciseSeed.all.map { it.muscleGroup }.toSet()
         assertEquals(MuscleGroup.entries.toSet(), covered)
+    }
+
+    /** MIGRATION_2_3 switches these same names for existing databases; keep the two lists in step. */
+    @Test
+    fun `only the cardio machines and jump rope log something other than weight and reps`() {
+        val special = ExerciseSeed.all.filter { it.tracking != TrackingType.WEIGHT_REPS }.associate { it.name to it.tracking }
+        assertEquals(
+            mapOf(
+                "Treadmill Run" to TrackingType.CARDIO,
+                "Stationary Bike" to TrackingType.CARDIO,
+                "Rowing Machine" to TrackingType.CARDIO,
+                "Elliptical" to TrackingType.CARDIO,
+                "Jump Rope" to TrackingType.TIME_SKIPS,
+            ),
+            special,
+        )
     }
 
     @Test

@@ -25,6 +25,7 @@ fun ExerciseEntity.toDomain() = Exercise(
     muscleGroup = muscleGroup,
     equipment = equipment,
     isCustom = isCustom,
+    tracking = tracking,
 )
 
 fun Exercise.toEntity() = ExerciseEntity(
@@ -33,6 +34,7 @@ fun Exercise.toEntity() = ExerciseEntity(
     muscleGroup = muscleGroup,
     equipment = equipment,
     isCustom = isCustom,
+    tracking = tracking,
 )
 
 fun PersonalRecordEntity.toDomain() = PersonalRecord(
@@ -53,6 +55,9 @@ fun WorkoutSetEntity.toDomain() = WorkoutSet(
     isWarmup = isWarmup,
     note = note,
     completedAt = completedAt,
+    durationSeconds = durationSec,
+    distanceMeters = distanceM,
+    calories = calories,
 )
 
 fun WorkoutExerciseWithDetails.toDomain() = WorkoutExercise(

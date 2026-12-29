@@ -7,6 +7,7 @@ import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.RoutineRules
+import com.liftlog.app.domain.model.TrackingType
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -316,6 +317,58 @@ class RepositoryTest {
         assertEquals(active, workouts.observeActiveWorkout().first()!!.id)
         assertNotNull(workouts.copyWorkout(sourceId, today.plusDays(2)))
         assertEquals(active, workouts.observeActiveWorkout().first()!!.id)
+    }
+
+    @Test
+    fun cardioValuesAreStoredCopiedAndCountedAsASet() = runTest {
+        val run = exercises.createCustomExercise("Hill Run", MuscleGroup.CARDIO, Equipment.OTHER, TrackingType.CARDIO)
+        assertEquals(TrackingType.CARDIO, exercises.getExercise(run)!!.tracking)
+        val sourceId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(sourceId, run)
+        val set = workouts.addSet(entry, 0.0, 0)
+
+        workouts.updateSetCardioValues(set, durationSeconds = 1_800, distanceMeters = 5_200.0, calories = 320)
+        // Typing weight or reps (or ticking) afterwards leaves the cardio values alone.
+        workouts.updateSetWeightAndReps(set, 0.0, 0)
+        workouts.setSetCompleted(set, true)
+
+        val stored = workouts.observeWorkout(sourceId).first()!!.exercises.single().sets.single()
+        assertEquals(1_800, stored.durationSeconds)
+        assertEquals(5_200.0, stored.distanceMeters, 0.0)
+        assertEquals(320, stored.calories)
+        assertTrue(stored.hasValues)
+
+        // A cardio set with no reps still counts as a done set, and adds no volume or records.
+        workouts.finishWorkout(sourceId)
+        val summary = workouts.observeWorkoutSummaries().first().single { it.id == sourceId }
+        assertEquals(1, summary.setCount)
+        assertEquals(0.0, summary.volumeKg, 0.0)
+        assertTrue(db.personalRecordDao().observeForWorkout(sourceId).first().isEmpty())
+
+        // Duplicating and copying the workout keep the values.
+        val duplicate = workouts.duplicateSet(set)!!
+        val copyId = workouts.copyWorkout(sourceId, today.plusDays(1))!!
+        val duplicated = workouts.observeWorkout(sourceId).first()!!.exercises.single().sets.single { it.id == duplicate }
+        assertEquals(listOf(1_800, 5_200.0, 320), listOf(duplicated.durationSeconds, duplicated.distanceMeters, duplicated.calories))
+        val copied = workouts.observeWorkout(copyId).first()!!.exercises.single().sets.first()
+        assertEquals(listOf(1_800, 5_200.0, 320), listOf(copied.durationSeconds, copied.distanceMeters, copied.calories))
+        assertNull(copied.completedAt)
+    }
+
+    @Test
+    fun anExerciseKeepsItsTrackingTypeWhenEdited() = runTest {
+        val id = exercises.createCustomExercise("Double Unders", MuscleGroup.CARDIO, Equipment.OTHER, TrackingType.TIME_SKIPS)
+        assertEquals(TrackingType.TIME_SKIPS, exercises.getExercise(id)!!.tracking)
+
+        exercises.updateCustomExercise(exercises.getExercise(id)!!.copy(name = "Double Unders 2"))
+        assertEquals(TrackingType.TIME_SKIPS, exercises.getExercise(id)!!.tracking)
+
+        exercises.updateCustomExercise(exercises.getExercise(id)!!.copy(tracking = TrackingType.CARDIO))
+        assertEquals(TrackingType.CARDIO, exercises.getExercise(id)!!.tracking)
+
+        // Without a type, an exercise logs weight and reps as before.
+        val plain = exercises.createCustomExercise("Zercher", MuscleGroup.QUADS, Equipment.BARBELL)
+        assertEquals(TrackingType.WEIGHT_REPS, exercises.getExercise(plain)!!.tracking)
     }
 
     @Test

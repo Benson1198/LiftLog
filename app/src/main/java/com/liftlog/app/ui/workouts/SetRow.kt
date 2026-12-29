@@ -58,16 +58,19 @@ import com.liftlog.app.domain.calc.NumberText
 import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.ui.theme.Spacing
 import com.liftlog.app.ui.theme.extendedColors
+import com.liftlog.app.ui.units.distanceLabelRes
 import com.liftlog.app.ui.units.shortLabelRes
 import kotlinx.coroutines.flow.drop
 
 /** Everything a set row can ask the ViewModel to do. */
 class SetActions(
     val onValuesChange: (setId: Long, weightText: String, repsText: String) -> Unit,
+    val onCardioValuesChange: (setId: Long, minutesText: String, distanceText: String, caloriesText: String) -> Unit,
     val onToggleWarmup: (WorkoutSet) -> Unit,
     val onToggleCompleted: (WorkoutSet) -> Unit,
     val onDuplicate: (setId: Long) -> Unit,
@@ -80,17 +83,34 @@ private val CellSize: Dp = Spacing.MinTouchTarget
 private val ColumnGap: Dp = 4.dp
 private val FieldHeight: Dp = 56.dp
 
-/** Column captions above the set rows: SET, KG/LB, REPS. Lines up with [SetRow]. */
+/**
+ * Column captions above the set rows. Lines up with [SetRow]: SET, KG/LB, REPS for strength;
+ * SET, MIN, KM/MI, KCAL for cardio; SET, MIN, SKIPS for jump rope.
+ */
 @Composable
-fun SetHeaderRow(unit: WeightUnit) {
+fun SetHeaderRow(unit: WeightUnit, tracking: TrackingType) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ColumnGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HeaderLabel(text = stringResource(R.string.set_header_set), modifier = Modifier.width(CellSize))
-        HeaderLabel(text = stringResource(unit.shortLabelRes()), modifier = Modifier.weight(1f))
-        HeaderLabel(text = stringResource(R.string.set_header_reps), modifier = Modifier.weight(1f))
+        if (tracking.tracksWeight) {
+            HeaderLabel(text = stringResource(unit.shortLabelRes()), modifier = Modifier.weight(1f))
+        }
+        if (tracking.tracksTime) {
+            HeaderLabel(text = stringResource(R.string.set_header_time), modifier = Modifier.weight(1f))
+        }
+        if (tracking.tracksDistance) {
+            HeaderLabel(text = stringResource(unit.distanceLabelRes()), modifier = Modifier.weight(1f))
+        }
+        if (tracking.tracksCalories) {
+            HeaderLabel(text = stringResource(R.string.set_header_calories), modifier = Modifier.weight(1f))
+        }
+        if (tracking.tracksReps) {
+            val repsLabel = if (tracking == TrackingType.TIME_SKIPS) R.string.set_header_skips else R.string.set_header_reps
+            HeaderLabel(text = stringResource(repsLabel), modifier = Modifier.weight(1f))
+        }
         // Space for the done and more buttons.
         Box(modifier = Modifier.width(CellSize * 2 + ColumnGap))
     }
@@ -117,6 +137,7 @@ fun SetRow(
     set: WorkoutSet,
     number: Int,
     unit: WeightUnit,
+    tracking: TrackingType,
     records: List<PersonalRecord>,
     isFinished: Boolean,
     actions: SetActions,
@@ -125,12 +146,30 @@ fun SetRow(
         NumberText.weightFieldText(UnitConverter.fromKg(set.weightKg, unit)),
     )
     val repsState = rememberTextFieldState(NumberText.repsFieldText(set.reps))
+    val minutesState = rememberTextFieldState(NumberText.minutesFieldText(set.durationSeconds))
+    val distanceState = rememberTextFieldState(NumberText.distanceFieldText(set.distanceMeters, unit))
+    val caloriesState = rememberTextFieldState(NumberText.repsFieldText(set.calories))
 
     val onValuesChange by rememberUpdatedState(actions.onValuesChange)
-    LaunchedEffect(set.id) {
-        snapshotFlow { weightState.text.toString() to repsState.text.toString() }
+    val onCardioValuesChange by rememberUpdatedState(actions.onCardioValuesChange)
+    LaunchedEffect(set.id, tracking) {
+        snapshotFlow {
+            listOf(
+                weightState.text.toString(),
+                repsState.text.toString(),
+                minutesState.text.toString(),
+                distanceState.text.toString(),
+                caloriesState.text.toString(),
+            )
+        }
             .drop(1) // The initial text is what is already stored.
-            .collect { (weight, reps) -> onValuesChange(set.id, weight, reps) }
+            .collect { (weight, reps, minutes, distance, calories) ->
+                // Only the fields this exercise shows are saved; the others stay as stored.
+                if (tracking.tracksWeight || tracking.tracksReps) onValuesChange(set.id, weight, reps)
+                if (tracking.tracksTime || tracking.tracksDistance || tracking.tracksCalories) {
+                    onCardioValuesChange(set.id, minutes, distance, calories)
+                }
+            }
     }
 
     val extended = MaterialTheme.extendedColors
@@ -148,22 +187,66 @@ fun SetRow(
                 number = number,
                 onClick = { actions.onToggleWarmup(set) },
             )
-            NumberField(
-                state = weightState,
-                keyboardType = KeyboardType.Decimal,
-                containerColor = fieldContainer,
-                contentColor = fieldContent,
-                description = stringResource(R.string.set_weight_cd, stringResource(unit.shortLabelRes()), number),
-                modifier = Modifier.weight(1f),
-            )
-            NumberField(
-                state = repsState,
-                keyboardType = KeyboardType.Number,
-                containerColor = fieldContainer,
-                contentColor = fieldContent,
-                description = stringResource(R.string.set_reps_cd, number),
-                modifier = Modifier.weight(1f),
-            )
+            // Three fields (time, distance, calories) are narrower, so they use a slightly smaller number size.
+            val compact = tracking == TrackingType.CARDIO
+            if (tracking.tracksWeight) {
+                NumberField(
+                    state = weightState,
+                    keyboardType = KeyboardType.Decimal,
+                    containerColor = fieldContainer,
+                    contentColor = fieldContent,
+                    compact = compact,
+                    description = stringResource(R.string.set_weight_cd, stringResource(unit.shortLabelRes()), number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (tracking.tracksTime) {
+                NumberField(
+                    state = minutesState,
+                    keyboardType = KeyboardType.Decimal,
+                    containerColor = fieldContainer,
+                    contentColor = fieldContent,
+                    compact = compact,
+                    description = stringResource(R.string.set_time_cd, number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (tracking.tracksDistance) {
+                NumberField(
+                    state = distanceState,
+                    keyboardType = KeyboardType.Decimal,
+                    containerColor = fieldContainer,
+                    contentColor = fieldContent,
+                    compact = compact,
+                    description = stringResource(R.string.set_distance_cd, stringResource(unit.distanceLabelRes()), number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (tracking.tracksCalories) {
+                NumberField(
+                    state = caloriesState,
+                    keyboardType = KeyboardType.Number,
+                    containerColor = fieldContainer,
+                    contentColor = fieldContent,
+                    compact = compact,
+                    description = stringResource(R.string.set_calories_cd, number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (tracking.tracksReps) {
+                NumberField(
+                    state = repsState,
+                    keyboardType = KeyboardType.Number,
+                    containerColor = fieldContainer,
+                    contentColor = fieldContent,
+                    compact = compact,
+                    description = stringResource(
+                        if (tracking == TrackingType.TIME_SKIPS) R.string.set_skips_cd else R.string.set_reps_cd,
+                        number,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
             DoneButton(
                 completed = set.isCompleted,
                 number = number,
@@ -286,8 +369,9 @@ private fun NumberField(
     contentColor: Color,
     description: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
-    val textStyle = MaterialTheme.typography.titleLarge.copy(
+    val textStyle = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(
         color = contentColor,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,

@@ -4,7 +4,7 @@ A native Android workout logger in the style of FitNotes, with a Material 3 UI, 
 
 ## Features
 
-- **Exercise library**: about 100 preloaded exercises plus your own custom ones, browsed by muscle group (add your own groups), with equipment filters and search inside each group.
+- **Exercise library**: about 100 preloaded exercises plus your own custom ones, browsed by muscle group (add your own groups), with equipment filters and search inside each group. Cardio exercises log time, distance and calories (jump rope: time and skips) instead of weight and reps, and your own exercises can pick what they log.
 - **Workout logging**: start a workout, add exercises, log sets (weight, reps, warm-up flag, notes), tick sets off as you go.
 - **History**: calendar and list views of finished workouts, with volume and set counts (and duration, if you switch Workout time on). The three-dots menu on a workout offers **Copy workout** (pick a day in a pop-up calendar and the copy is made), **Save as routine** and Delete.
 - **Progress charts**: max weight, estimated 1RM (Epley) or volume per exercise over 1M / 3M / 6M / all time.
@@ -78,7 +78,7 @@ $env:ANDROID_SERIAL = 'emulator-5554'   # pin the device, see the warning below
 
 **Warning:** `connectedDebugAndroidTest` runs on every connected device and uninstalls the app from each one afterwards, which erases the app's data. Always pin a single emulator with `ANDROID_SERIAL` (check `adb devices`) and never leave your own phone connected while you run it.
 
-Current results: 241 JVM tests and 102 device tests, all passing.
+Current results: 258 JVM tests and 108 device tests, all passing.
 
 ## Backup format
 

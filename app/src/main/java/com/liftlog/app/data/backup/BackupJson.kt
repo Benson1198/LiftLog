@@ -12,6 +12,7 @@ import com.liftlog.app.domain.model.BackupError
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.PersonalRecordType
+import com.liftlog.app.domain.model.TrackingType
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import org.json.JSONArray
@@ -41,7 +42,7 @@ object BackupJson {
         root.put("exportedAt", exportedAtMillis)
         root.put("exercises", data.exercises.toJson { e ->
             JSONObject().put("id", e.id).put("name", e.name).put("muscleGroup", e.muscleGroup.key)
-                .put("equipment", e.equipment.name).put("isCustom", e.isCustom)
+                .put("equipment", e.equipment.name).put("isCustom", e.isCustom).put("tracking", e.tracking.name)
         })
         root.put("routines", data.routines.toJson { r -> JSONObject().put("id", r.id).put("name", r.name) })
         root.put("routineExercises", data.routineExercises.toJson { r ->
@@ -61,6 +62,7 @@ object BackupJson {
             JSONObject().put("id", s.id).put("workoutExerciseId", s.workoutExerciseId).put("position", s.position)
                 .put("weightKg", s.weightKg).put("reps", s.reps).put("isWarmup", s.isWarmup)
                 .putNullable("note", s.note).putNullable("completedAt", s.completedAt)
+                .put("durationSec", s.durationSec).put("distanceM", s.distanceM).put("calories", s.calories)
         })
         root.put("bodyWeights", data.bodyWeights.toJson { b ->
             JSONObject().put("id", b.id).put("date", b.date.toString()).put("weightKg", b.weightKg)
@@ -99,6 +101,8 @@ object BackupJson {
                         muscleGroup = o.muscleGroup("muscleGroup"),
                         equipment = o.enum("equipment", Equipment.entries),
                         isCustom = o.boolean("isCustom"),
+                        // Backups made before cardio tracking have no "tracking": those exercises log weight and reps.
+                        tracking = if (o.has("tracking")) o.enum("tracking", TrackingType.entries) else TrackingType.WEIGHT_REPS,
                     )
                 },
                 routines = root.rows("routines") { o -> RoutineEntity(id = o.long("id"), name = o.string("name")) },
@@ -140,6 +144,10 @@ object BackupJson {
                         isWarmup = o.boolean("isWarmup"),
                         note = o.stringOrNull("note"),
                         completedAt = o.longOrNull("completedAt"),
+                        // Absent in backups made before cardio tracking.
+                        durationSec = if (o.has("durationSec")) o.int("durationSec") else 0,
+                        distanceM = if (o.has("distanceM")) o.double("distanceM") else 0.0,
+                        calories = if (o.has("calories")) o.int("calories") else 0,
                     )
                 },
                 bodyWeights = root.rows("bodyWeights") { o ->
@@ -192,6 +200,7 @@ object BackupJson {
         data.sets.forEach { s ->
             ensure(s.workoutExerciseId in workoutExerciseIds) { "set ${s.id} points at a missing exercise entry" }
             ensure(s.position >= 0 && s.reps >= 0 && s.weightKg >= 0.0) { "set ${s.id} has a negative number" }
+            ensure(s.durationSec >= 0 && s.distanceM >= 0.0 && s.calories >= 0) { "set ${s.id} has a negative cardio value" }
         }
         ensure(data.bodyWeights.map { it.date }.toSet().size == data.bodyWeights.size) { "two body weights on one date" }
         ensure(data.bodyWeights.all { it.weightKg > 0.0 }) { "body weight is not positive" }

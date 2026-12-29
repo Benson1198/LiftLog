@@ -32,7 +32,7 @@ import com.liftlog.app.data.db.entity.WorkoutSetEntity
         PersonalRecordEntity::class,
         CustomMuscleGroupEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

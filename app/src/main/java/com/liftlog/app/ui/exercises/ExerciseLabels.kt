@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.MuscleGroup
+import com.liftlog.app.domain.model.TrackingType
 
 /** String resource of a built-in group's name; null for a group the user added. The domain layer stays free of Android resources. */
 @StringRes
@@ -37,6 +38,14 @@ fun MuscleGroup.label(): String {
 /** Names of the built-in groups, so a user group cannot be given the same name as one of them. */
 @Composable
 fun builtInMuscleGroupLabels(): List<String> = MuscleGroup.entries.map { it.label() }
+
+/** What the exercise logs per set, as shown in the exercise editor. */
+@StringRes
+fun TrackingType.labelRes(): Int = when (this) {
+    TrackingType.WEIGHT_REPS -> R.string.tracking_weight_reps
+    TrackingType.CARDIO -> R.string.tracking_cardio
+    TrackingType.TIME_SKIPS -> R.string.tracking_time_skips
+}
 
 @StringRes
 fun Equipment.labelRes(): Int = when (this) {

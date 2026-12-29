@@ -86,7 +86,12 @@ class WorkoutRepositoryImpl @Inject constructor(
         reps: Int,
         isWarmup: Boolean,
         note: String?,
-    ): Long = workoutDao.addSetAtEnd(workoutExerciseId, weightKg, reps, isWarmup, note)
+        durationSeconds: Int,
+        distanceMeters: Double,
+        calories: Int,
+    ): Long = workoutDao.addSetAtEnd(
+        workoutExerciseId, weightKg, reps, isWarmup, note, durationSeconds, distanceMeters, calories,
+    )
 
     override suspend fun updateSet(
         setId: Long,
@@ -104,6 +109,13 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int) =
         workoutDao.updateWeightAndRepsAndRefreshRecords(setId, weightKg, reps)
+
+    override suspend fun updateSetCardioValues(
+        setId: Long,
+        durationSeconds: Int,
+        distanceMeters: Double,
+        calories: Int,
+    ) = workoutDao.updateCardioValues(setId, durationSeconds, distanceMeters, calories)
 
     override suspend fun setSetWarmup(setId: Long, isWarmup: Boolean) =
         workoutDao.updateWarmupAndRefreshRecords(setId, isWarmup)

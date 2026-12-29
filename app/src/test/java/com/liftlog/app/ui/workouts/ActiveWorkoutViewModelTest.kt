@@ -9,6 +9,7 @@ import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.PersonalRecordType
 import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.RoutineRules
+import com.liftlog.app.domain.model.TrackingType
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.Workout
 import com.liftlog.app.domain.model.WorkoutExercise
@@ -92,16 +93,40 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
         workout.value = workout.value!!.let { w -> w.copy(exercises = w.exercises.filter { it.id != workoutExerciseId }) }
     }
 
-    override suspend fun addSet(workoutExerciseId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?): Long {
+    override suspend fun addSet(
+        workoutExerciseId: Long,
+        weightKg: Double,
+        reps: Int,
+        isWarmup: Boolean,
+        note: String?,
+        durationSeconds: Int,
+        distanceMeters: Double,
+        calories: Int,
+    ): Long {
         val id = nextId++
         mapExercise(workoutExerciseId) { entry ->
-            entry.copy(sets = entry.sets + WorkoutSet(id, entry.sets.size, weightKg, reps, isWarmup, note))
+            entry.copy(
+                sets = entry.sets + WorkoutSet(
+                    id = id,
+                    position = entry.sets.size,
+                    weightKg = weightKg,
+                    reps = reps,
+                    isWarmup = isWarmup,
+                    note = note,
+                    durationSeconds = durationSeconds,
+                    distanceMeters = distanceMeters,
+                    calories = calories,
+                ),
+            )
         }
         return id
     }
 
     override suspend fun updateSetWeightAndReps(setId: Long, weightKg: Double, reps: Int) =
         mapSet(setId) { it.copy(weightKg = weightKg, reps = reps) }
+
+    override suspend fun updateSetCardioValues(setId: Long, durationSeconds: Int, distanceMeters: Double, calories: Int) =
+        mapSet(setId) { it.copy(durationSeconds = durationSeconds, distanceMeters = distanceMeters, calories = calories) }
 
     override suspend fun setSetWarmup(setId: Long, isWarmup: Boolean) = mapSet(setId) { it.copy(isWarmup = isWarmup) }
 
@@ -114,7 +139,10 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     override suspend fun duplicateSet(setId: Long): Long? {
         val source = workout.value!!.exercises.flatMap { e -> e.sets.map { e.id to it } }.firstOrNull { it.second.id == setId }
             ?: return null
-        return addSet(source.first, source.second.weightKg, source.second.reps, source.second.isWarmup, null)
+        val set = source.second
+        return addSet(
+            source.first, set.weightKg, set.reps, set.isWarmup, null, set.durationSeconds, set.distanceMeters, set.calories,
+        )
     }
 
     override suspend fun deleteSet(setId: Long) {
@@ -317,6 +345,63 @@ class ActiveWorkoutViewModelTest {
     }
 
     @Test
+    fun `typed cardio values are stored as seconds, meters and calories`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 0.0, 0)
+
+        viewModel.onCardioValuesChange(id, "30", "5,2", "320")
+
+        val set = sets().single()
+        assertEquals(1_800, set.durationSeconds)
+        assertEquals(5_200.0, set.distanceMeters, 1e-6)
+        assertEquals(320, set.calories)
+        assertEquals("Cardio values do not touch weight or reps", 0.0, set.weightKg, 0.0)
+    }
+
+    @Test
+    fun `typed miles are converted to meters when the unit is pounds`() = runTest {
+        collectAll()
+        settings.unit.value = WeightUnit.LB
+        val id = repository.addSet(benchEntryId, 0.0, 0)
+
+        viewModel.onCardioValuesChange(id, "", "3", "")
+
+        assertEquals(3 * UnitConverter.METERS_PER_MILE, sets().single().distanceMeters, 1e-6)
+    }
+
+    @Test
+    fun `invalid cardio text never overwrites stored values and one bad field does not block the others`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 0.0, 0, durationSeconds = 600, distanceMeters = 2_000.0, calories = 150)
+
+        viewModel.onCardioValuesChange(id, "abc", "-1", "x")
+        assertEquals(600, sets().single().durationSeconds)
+        assertEquals(2_000.0, sets().single().distanceMeters, 0.0)
+        assertEquals(150, sets().single().calories)
+
+        viewModel.onCardioValuesChange(id, "20", "abc", "200")
+        assertEquals(1_200, sets().single().durationSeconds)
+        assertEquals(2_000.0, sets().single().distanceMeters, 0.0)
+        assertEquals(200, sets().single().calories)
+    }
+
+    @Test
+    fun `add set and duplicate set carry the cardio values over`() = runTest {
+        collectAll()
+        val id = repository.addSet(benchEntryId, 0.0, 0, durationSeconds = 900, distanceMeters = 3_000.0, calories = 210)
+
+        viewModel.onAddSet(benchEntryId)
+        viewModel.onDuplicateSet(id)
+
+        sets().drop(1).forEach { added ->
+            assertEquals(900, added.durationSeconds)
+            assertEquals(3_000.0, added.distanceMeters, 0.0)
+            assertEquals(210, added.calories)
+        }
+        assertEquals(3, sets().size)
+    }
+
+    @Test
     fun `a value for a set that no longer exists is ignored`() = runTest {
         collectAll()
 
@@ -351,6 +436,28 @@ class ActiveWorkoutViewModelTest {
         viewModel.onToggleCompleted(sets().single())
         assertNull(sets().single().completedAt)
         assertEquals(id, sets().single().id)
+    }
+
+    @Test
+    fun `ticking a cardio set does not start the rest countdown, but jump rope sets do`() = runTest {
+        collectAll()
+        settings.rest.value = RestTimerSettings(enabled = true, seconds = 90)
+        fun setTracking(tracking: TrackingType) {
+            repository.workout.value = repository.workout.value!!.let { w ->
+                w.copy(exercises = w.exercises.map { it.copy(exercise = it.exercise.copy(tracking = tracking)) })
+            }
+        }
+        repository.addSet(benchEntryId, 0.0, 0, durationSeconds = 1_800)
+
+        setTracking(TrackingType.CARDIO)
+        viewModel.onToggleCompleted(sets().single())
+        assertTrue(restTimer.started.isEmpty())
+        assertTrue(sets().single().isCompleted)
+
+        viewModel.onToggleCompleted(sets().single())
+        setTracking(TrackingType.TIME_SKIPS)
+        viewModel.onToggleCompleted(sets().single())
+        assertEquals(listOf(90), restTimer.started)
     }
 
     @Test

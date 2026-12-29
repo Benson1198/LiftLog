@@ -130,6 +130,7 @@ private fun ActiveWorkoutContent(
     val setActions = remember(viewModel) {
         SetActions(
             onValuesChange = viewModel::onSetValuesChange,
+            onCardioValuesChange = viewModel::onCardioValuesChange,
             onToggleWarmup = viewModel::onToggleWarmup,
             onToggleCompleted = viewModel::onToggleCompleted,
             onDuplicate = viewModel::onDuplicateSet,

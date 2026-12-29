@@ -81,8 +81,8 @@ abstract class WorkoutDao {
 
     /**
      * Finished workouts, newest first, with counts and volume worked out in SQL so the history
-     * does not have to load every set. Only sets ticked as done count; warm-ups and sets with 0 reps
-     * are ignored.
+     * does not have to load every set. Only sets ticked as done count; warm-ups and empty sets (no reps,
+     * time, distance or calories) are ignored.
      */
     @Query(
         """
@@ -90,11 +90,13 @@ abstract class WorkoutDao {
             (SELECT COUNT(*) FROM workout_exercise we WHERE we.workoutId = w.id) AS exerciseCount,
             (SELECT COUNT(*) FROM workout_set s
                 INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
-                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0
+                WHERE we.workoutId = w.id AND s.isWarmup = 0
+                    AND (s.reps > 0 OR s.durationSec > 0 OR s.distanceM > 0 OR s.calories > 0)
                     AND s.completedAt IS NOT NULL) AS setCount,
             (SELECT COALESCE(SUM(s.weightKg * s.reps), 0.0) FROM workout_set s
                 INNER JOIN workout_exercise we ON we.id = s.workoutExerciseId
-                WHERE we.workoutId = w.id AND s.isWarmup = 0 AND s.reps > 0
+                WHERE we.workoutId = w.id AND s.isWarmup = 0
+                    AND (s.reps > 0 OR s.durationSec > 0 OR s.distanceM > 0 OR s.calories > 0)
                     AND s.completedAt IS NOT NULL) AS volumeKg
         FROM workout w
         WHERE w.endedAt IS NOT NULL
@@ -197,6 +199,10 @@ abstract class WorkoutDao {
     /** Updates only weight and reps, so typing never overwrites a concurrent warm-up or note change. */
     @Query("UPDATE workout_set SET weightKg = :weightKg, reps = :reps WHERE id = :id")
     abstract suspend fun updateWeightAndReps(id: Long, weightKg: Double, reps: Int)
+
+    /** Updates only the cardio values (time, distance, calories); weight and reps are left alone. */
+    @Query("UPDATE workout_set SET durationSec = :durationSec, distanceM = :distanceM, calories = :calories WHERE id = :id")
+    abstract suspend fun updateCardioValues(id: Long, durationSec: Int, distanceM: Double, calories: Int)
 
     @Query("UPDATE workout_set SET isWarmup = :isWarmup WHERE id = :id")
     abstract suspend fun updateWarmup(id: Long, isWarmup: Boolean)
@@ -308,6 +314,9 @@ abstract class WorkoutDao {
         reps: Int,
         isWarmup: Boolean,
         note: String?,
+        durationSec: Int = 0,
+        distanceM: Double = 0.0,
+        calories: Int = 0,
     ): Long {
         val position = maxSetPosition(workoutExerciseId) + 1
         return insertSet(
@@ -319,11 +328,14 @@ abstract class WorkoutDao {
                 isWarmup = isWarmup,
                 note = note,
                 completedAt = null,
+                durationSec = durationSec,
+                distanceM = distanceM,
+                calories = calories,
             ),
         )
     }
 
-    /** Copies weight, reps and warm-up flag to a new, not-yet-completed set at the end. Null if [setId] is gone. */
+    /** Copies the values (weight, reps, cardio values) and warm-up flag to a new, not-yet-completed set at the end. Null if [setId] is gone. */
     @Transaction
     open suspend fun duplicateSetAtEnd(setId: Long): Long? {
         val source = getSet(setId) ?: return null
@@ -333,6 +345,9 @@ abstract class WorkoutDao {
             reps = source.reps,
             isWarmup = source.isWarmup,
             note = null,
+            durationSec = source.durationSec,
+            distanceM = source.distanceM,
+            calories = source.calories,
         )
     }
 }

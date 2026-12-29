@@ -149,6 +149,13 @@
     <string name="exercise_remove_message">\"%1$s\" and the sets you logged for it in this workout will be removed.</string>
     <string name="set_header_set">Set</string>
     <string name="set_header_reps">Reps</string>
+    <string name="set_header_time">Min</string>
+    <string name="set_header_calories">Kcal</string>
+    <string name="set_header_skips">Skips</string>
+    <string name="set_time_cd">Time in minutes, set %1$d</string>
+    <string name="set_distance_cd">Distance in %1$s, set %2$d</string>
+    <string name="set_calories_cd">Calories, set %1$d</string>
+    <string name="set_skips_cd">Skips, set %1$d</string>
     <string name="set_warmup_short">W</string>
     <string name="set_label_warmup_cd">Warm-up set. Tap to make it a working set</string>
     <string name="set_label_working_cd">Set %1$d. Tap to mark it as a warm-up</string>
@@ -252,6 +259,10 @@
     <string name="exercise_field_name">Name</string>
     <string name="exercise_field_muscle_group">Muscle group</string>
     <string name="exercise_field_equipment">Equipment</string>
+    <string name="exercise_field_tracking">What you log</string>
+    <string name="tracking_weight_reps">Weight and reps</string>
+    <string name="tracking_cardio">Time, distance and calories</string>
+    <string name="tracking_time_skips">Time and skips</string>
     <string name="exercise_error_name_required">Enter a name</string>
     <string name="exercise_error_name_taken">An exercise with this name already exists</string>
     <string name="exercise_delete_title">Delete exercise?</string>
@@ -289,11 +300,13 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_section_units">Units</string>
-    <string name="settings_weight_unit_title">Weight unit</string>
-    <string name="settings_unit_kg">Kilograms (kg)</string>
-    <string name="settings_unit_lb">Pounds (lb)</string>
+    <string name="settings_weight_unit_title">Weight and distance unit</string>
+    <string name="settings_unit_kg">Metric (kg, km)</string>
+    <string name="settings_unit_lb">Imperial (lb, mi)</string>
     <string name="unit_kg_short">kg</string>
     <string name="unit_lb_short">lb</string>
+    <string name="unit_km_short">km</string>
+    <string name="unit_mi_short">mi</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_summary">Use colors from your wallpaper instead of the LiftLog palette</string>
 </resources>
