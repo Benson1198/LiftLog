@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material3.FilterChip
@@ -55,6 +56,8 @@ fun ExerciseLibraryScreen(
     onBack: () -> Unit,
     /** When set, the screen is a picker: tapping any exercise calls this with its id. */
     onExercisePicked: ((exerciseId: Long) -> Unit)? = null,
+    /** Library only: tapping an exercise opens its page. */
+    onExerciseOpen: (exerciseId: Long) -> Unit = {},
     viewModel: ExerciseLibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,8 +100,9 @@ fun ExerciseLibraryScreen(
                         viewModel.onClearFilters()
                     },
                     onExerciseClick = { exercise ->
-                        if (onExercisePicked != null) onExercisePicked(exercise.id) else viewModel.onExerciseClick(exercise)
+                        if (onExercisePicked != null) onExercisePicked(exercise.id) else onExerciseOpen(exercise.id)
                     },
+                    onExerciseEdit = viewModel::onExerciseClick,
                 )
             }
         }
@@ -129,6 +133,7 @@ private fun LibraryContent(
     onEquipmentClick: (Equipment) -> Unit,
     onClearFilters: () -> Unit,
     onExerciseClick: (Exercise) -> Unit,
+    onExerciseEdit: (Exercise) -> Unit,
 ) {
     EquipmentFilter(selected = state.equipment, onEquipmentClick = onEquipmentClick)
     SearchField(state = searchState)
@@ -159,6 +164,8 @@ private fun LibraryContent(
                     exercise = exercise,
                     isPicker = isPicker,
                     onClick = { onExerciseClick(exercise) },
+                    // Only the user's own exercises can be edited, and only from the library.
+                    onEdit = if (exercise.isCustom && !isPicker) ({ onExerciseEdit(exercise) }) else null,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -192,7 +199,7 @@ private fun EquipmentFilter(
  * through the database flow; the screen forwards changes to the ViewModel.
  */
 @Composable
-private fun SearchField(state: TextFieldState) {
+internal fun SearchField(state: TextFieldState) {
     OutlinedTextField(
         state = state,
         modifier = Modifier
@@ -219,22 +226,23 @@ private fun SearchField(state: TextFieldState) {
 }
 
 @Composable
-private fun ExerciseRow(
+internal fun ExerciseRow(
     exercise: Exercise,
     isPicker: Boolean,
     onClick: () -> Unit,
+    /** Second line; the equipment unless the caller wants more (for example the muscle group too). */
+    subtitle: String = stringResource(exercise.equipment.labelRes()),
+    /** Set for custom exercises in the library: shows a pencil that opens the editor. */
+    onEdit: (() -> Unit)? = null,
 ) {
-    // In the library only custom exercises are tappable (to edit); when picking, every row is.
-    val rowModifier = when {
-        isPicker -> Modifier.clickable(onClickLabel = stringResource(R.string.exercise_pick_hint), onClick = onClick)
-        exercise.isCustom -> Modifier.clickable(onClickLabel = stringResource(R.string.exercise_edit_hint), onClick = onClick)
-        else -> Modifier
-    }
+    // Picking: tap = choose. Library: tap = open the exercise's page.
+    val clickLabel = stringResource(if (isPicker) R.string.exercise_pick_hint else R.string.exercise_open_hint)
     Row(
-        modifier = rowModifier
+        modifier = Modifier
+            .clickable(onClickLabel = clickLabel, onClick = onClick)
             .fillMaxWidth()
             .heightIn(min = ROW_MIN_HEIGHT)
-            .padding(horizontal = Spacing.Medium, vertical = Spacing.Small),
+            .padding(start = Spacing.Medium, end = if (onEdit != null) Spacing.Small else Spacing.Medium, top = Spacing.Small, bottom = Spacing.Small),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
@@ -245,12 +253,20 @@ private fun ExerciseRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(exercise.equipment.labelRes()),
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (exercise.isCustom) CustomBadge()
+        if (onEdit != null) {
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.exercise_edit_cd, exercise.name),
+                )
+            }
+        }
     }
 }
 

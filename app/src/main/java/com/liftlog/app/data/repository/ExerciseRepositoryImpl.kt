@@ -30,6 +30,9 @@ class ExerciseRepositoryImpl @Inject constructor(
             equipment = filter.equipment,
         ).map { list -> list.map { it.toDomain() } }
 
+    override fun observeRecentExercises(limit: Int): Flow<List<Exercise>> =
+        dao.observeRecent(limit).map { list -> list.map { it.toDomain() } }
+
     override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> =
         combine(dao.observeGroupCounts(), dao.observeCustomGroupNames()) { counts, customNames ->
             val countByKey = counts.associate { it.groupKey to it.exerciseCount }

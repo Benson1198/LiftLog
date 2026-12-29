@@ -44,6 +44,12 @@ internal class FakeLibraryRepository(initial: List<Exercise>) : ExerciseReposito
         }.sortedBy { it.name.lowercase() }
     }
 
+    /** Test control: the ids "recently used", newest first. */
+    val recentIds = MutableStateFlow<List<Long>>(emptyList())
+
+    override fun observeRecentExercises(limit: Int): Flow<List<Exercise>> =
+        combine(exercises, recentIds) { all, ids -> ids.mapNotNull { id -> all.firstOrNull { it.id == id } }.take(limit) }
+
     override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> =
         combine(exercises, customGroups) { all, customNames ->
             val custom = (customNames.map { MuscleGroup.custom(it) } + all.map { it.muscleGroup }.filterNot { it.isBuiltIn })

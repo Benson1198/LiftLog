@@ -28,6 +28,12 @@ interface WorkoutRepository {
     /** Starts a workout containing the routine's exercises (without sets), unless one is already in progress. */
     suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long
 
+    /**
+     * Starts a workout in progress that repeats workout [sourceId]: its name, exercises and sets, with
+     * nothing ticked. If one is already in progress, that one's id is returned instead; null if the source is gone.
+     */
+    suspend fun startWorkoutFromPrevious(sourceId: Long, date: LocalDate): Long?
+
     suspend fun finishWorkout(id: Long)
 
     /** Reopens a finished workout so it can be edited as in-progress. */

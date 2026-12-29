@@ -81,6 +81,8 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     /** What [previousPerformance] answers, by exercise id; empty means "never done". */
     val previous = mutableMapOf<Long, PreviousPerformance>()
 
+    override suspend fun startWorkoutFromPrevious(sourceId: Long, date: LocalDate): Long? = null
+
     override suspend fun previousPerformance(exerciseId: Long, excludeWorkoutId: Long, onOrBefore: LocalDate): PreviousPerformance? =
         previous[exerciseId]
 

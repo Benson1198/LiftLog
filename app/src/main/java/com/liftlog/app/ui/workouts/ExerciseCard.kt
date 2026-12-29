@@ -1,10 +1,13 @@
 package com.liftlog.app.ui.workouts
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +50,7 @@ fun ExerciseCard(
     setActions: SetActions,
     onAddSet: () -> Unit,
     onRemove: () -> Unit,
+    onOpenExercise: () -> Unit,
 ) {
     OutlinedSurfaceCard {
         Column(
@@ -58,7 +62,11 @@ fun ExerciseCard(
                     text = entry.exercise.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = stringResource(R.string.exercise_open_hint), onClick = onOpenExercise)
+                        .heightIn(min = Spacing.MinTouchTarget)
+                        .wrapContentHeight(Alignment.CenterVertically),
                 )
                 ExerciseMenu(name = entry.exercise.name, onRemove = onRemove)
             }

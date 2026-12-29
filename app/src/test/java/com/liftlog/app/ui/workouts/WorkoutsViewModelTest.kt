@@ -5,6 +5,7 @@ import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.model.WorkoutExercise
 import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.testing.FakeClock
@@ -36,6 +37,18 @@ private class FakeStartRepository : UnsupportedWorkoutRepository() {
     val active = MutableStateFlow<Workout?>(null)
 
     override fun observeActiveWorkout(): Flow<Workout?> = active
+
+    val summaries = MutableStateFlow<List<WorkoutSummary>>(emptyList())
+
+    override fun observeWorkoutSummaries(): Flow<List<WorkoutSummary>> = summaries
+
+    var repeatedSourceId: Long? = null
+
+    override suspend fun startWorkoutFromPrevious(sourceId: Long, date: LocalDate): Long? {
+        repeatedSourceId = sourceId
+        startedDate = date
+        return 55L
+    }
 
     override suspend fun startWorkout(date: LocalDate, name: String?): Long {
         startCalls++
@@ -122,6 +135,34 @@ class WorkoutsViewModelTest {
         assertEquals(listOf(77L), ids)
         assertEquals(5L, repository.startedRoutineId)
         assertEquals(today, repository.startedDate)
+    }
+
+    @Test
+    fun `repeat last starts from the newest finished workout`() = runTest {
+        repository.summaries.value = listOf(
+            WorkoutSummary(9L, today.minusDays(1), "Push", 1_000L, 5_000L, 3, 9, 4_000.0),
+            WorkoutSummary(4L, today.minusDays(5), "Pull", 1_000L, 5_000L, 3, 9, 4_000.0),
+        )
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.homeStats.collect() }
+        val ids = mutableListOf<Long>()
+
+        viewModel.onRepeatLast { ids += it }
+
+        assertEquals(listOf(55L), ids)
+        assertEquals(9L, repository.repeatedSourceId)
+        assertEquals(today, repository.startedDate)
+        collector.cancel()
+    }
+
+    @Test
+    fun `repeat last does nothing when there is no finished workout`() = runTest {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.homeStats.collect() }
+        val ids = mutableListOf<Long>()
+
+        viewModel.onRepeatLast { ids += it }
+
+        assertEquals(emptyList<Long>(), ids)
+        collector.cancel()
     }
 
     @Test

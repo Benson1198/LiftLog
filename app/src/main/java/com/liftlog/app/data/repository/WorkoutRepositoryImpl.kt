@@ -77,6 +77,9 @@ class WorkoutRepositoryImpl @Inject constructor(
         return workoutDao.copyWorkout(sourceId, date, startedAt = now, endedAt = now)
     }
 
+    override suspend fun startWorkoutFromPrevious(sourceId: Long, date: LocalDate): Long? =
+        workoutDao.startFromWorkout(sourceId, date, startedAt = clock.nowMillis())
+
     override suspend fun previousPerformance(
         exerciseId: Long,
         excludeWorkoutId: Long,

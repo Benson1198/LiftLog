@@ -186,6 +186,29 @@ abstract class WorkoutDao {
         return newId
     }
 
+    /**
+     * Starts a new workout in progress from workout [sourceId]: same name, exercises and sets (weights,
+     * reps, cardio values, warm-up flags) but nothing ticked and no note, ready to repeat. If a workout
+     * is already in progress its id is returned instead. Null if the source is gone.
+     */
+    @Transaction
+    open suspend fun startFromWorkout(sourceId: Long, date: LocalDate, startedAt: Long): Long? {
+        getActiveWorkoutId()?.let { return it }
+        val source = getWorkout(sourceId) ?: return null
+        val newId = insertWorkout(
+            source.workout.copy(id = 0, date = date, startedAt = startedAt, endedAt = null, note = null),
+        )
+        source.exercises.sortedBy { it.workoutExercise.position }.forEachIndexed { index, entry ->
+            val entryId = insertWorkoutExercise(
+                WorkoutExerciseEntity(workoutId = newId, exerciseId = entry.workoutExercise.exerciseId, position = index),
+            )
+            entry.sets.sortedBy { it.position }.forEachIndexed { setIndex, set ->
+                insertSet(set.copy(id = 0, workoutExerciseId = entryId, position = setIndex, note = null, completedAt = null))
+            }
+        }
+        return newId
+    }
+
     // --- Sets -------------------------------------------------------------------------------
 
     /**

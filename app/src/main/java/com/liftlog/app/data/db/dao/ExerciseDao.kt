@@ -35,6 +35,22 @@ interface ExerciseDao {
         equipment: Equipment?,
     ): Flow<List<ExerciseEntity>>
 
+    /** The exercises used in a workout most recently, newest first (at most [limit]). */
+    @Query(
+        """
+        SELECT e.* FROM exercise e
+        INNER JOIN (
+            SELECT we.exerciseId AS exerciseId, MAX(w.startedAt) AS lastUsed
+            FROM workout_exercise we
+            INNER JOIN workout w ON w.id = we.workoutId
+            GROUP BY we.exerciseId
+        ) used ON used.exerciseId = e.id
+        ORDER BY used.lastUsed DESC, e.name COLLATE NOCASE
+        LIMIT :limit
+        """,
+    )
+    fun observeRecent(limit: Int): Flow<List<ExerciseEntity>>
+
     /** Exercise count per stored muscle group text. */
     @Query("SELECT muscleGroup AS groupKey, COUNT(*) AS exerciseCount FROM exercise GROUP BY muscleGroup")
     fun observeGroupCounts(): Flow<List<MuscleGroupCountRow>>

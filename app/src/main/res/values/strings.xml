@@ -156,6 +156,11 @@
     <string name="set_distance_cd">Distance in %1$s, set %2$d</string>
     <string name="set_calories_cd">Calories, set %1$d</string>
     <string name="set_skips_cd">Skips, set %1$d</string>
+    <string name="home_workouts_this_week">Workouts this week</string>
+    <string name="home_sets_this_week">Sets this week</string>
+    <string name="home_week_streak">Week streak</string>
+    <string name="repeat_last_title">Repeat last workout</string>
+    <string name="repeat_last_body">%1$s · %2$s</string>
     <string name="summary_title">Workout complete</string>
     <string name="summary_duration">Time</string>
     <string name="summary_exercises">Exercises</string>
@@ -283,6 +288,11 @@
     <string name="exercise_custom_badge">Custom</string>
     <string name="exercise_edit_hint">Edit exercise</string>
     <string name="exercise_pick_hint">Add to workout</string>
+    <string name="exercise_open_hint">Open exercise</string>
+    <string name="exercise_edit_cd">Edit %1$s</string>
+    <string name="exercise_group_and_equipment">%1$s · %2$s</string>
+    <string name="exercises_recent">Recent</string>
+    <string name="exercises_search_no_results">No exercise has that name. Try another word, or open a muscle group and add it.</string>
     <string name="exercise_editor_title_new">New exercise</string>
     <string name="exercise_editor_title_edit">Edit exercise</string>
     <string name="exercise_field_name">Name</string>
@@ -338,4 +348,32 @@
     <string name="unit_mi_short">mi</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_summary">Use colors from your wallpaper instead of the LiftLog palette</string>
+
+    <!-- Exercise detail page -->
+    <string name="exercise_detail_missing_title">Exercise not found</string>
+    <string name="exercise_detail_missing_body">This exercise was deleted.</string>
+    <string name="exercise_detail_empty_title">No history yet</string>
+    <string name="exercise_detail_empty_body">Sets you tick as done show up here, with your personal bests.</string>
+    <string name="exercise_detail_history">History</string>
+    <string name="exercise_detail_last">last %1$s</string>
+    <string name="exercise_detail_set_line">%1$d · %2$s</string>
+    <plurals name="exercise_detail_summary">
+        <item quantity="one">%1$d workout · %2$d sets</item>
+        <item quantity="other">%1$d workouts · %2$d sets</item>
+    </plurals>
+    <string name="best_heaviest">Heaviest</string>
+    <string name="best_one_rep_max">Est. 1RM</string>
+    <string name="best_most_reps">Most reps</string>
+    <string name="best_distance">Longest distance</string>
+    <string name="best_time">Longest time</string>
+    <string name="best_pace">Best pace</string>
+    <string name="best_calories">Most calories</string>
+    <string name="best_skips">Most skips</string>
+    <string name="pace_value">%1$s /%2$s</string>
+    <string name="chart_one_rep_max">Estimated 1RM</string>
+    <string name="chart_distance">Distance per day</string>
+    <string name="chart_time">Time per day</string>
+    <string name="chart_skips">Best skips per day</string>
+    <string name="chart_title_with_unit">%1$s (%2$s)</string>
+    <string name="chart_need_more">Log this exercise on two different days to see your trend.</string>
 </resources>

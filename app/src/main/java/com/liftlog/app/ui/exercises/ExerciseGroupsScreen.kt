@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -20,7 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -28,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.R
+import com.liftlog.app.domain.model.Exercise
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.MuscleGroupSummary
 import com.liftlog.app.ui.components.LiftLogTopBar
@@ -42,13 +48,23 @@ import com.liftlog.app.ui.theme.Spacing
 fun ExerciseGroupsScreen(
     onBack: () -> Unit,
     onGroupClick: (MuscleGroup) -> Unit,
-    /** True when choosing an exercise for a workout or routine; only changes the title. */
+    /** An exercise was tapped in the search results or the Recent row: choose it (picker) or open it (library). */
+    onExerciseClick: (Exercise) -> Unit,
+    /** True when choosing an exercise for a workout or routine; changes the title and what a tap means. */
     isPicker: Boolean,
     viewModel: ExerciseGroupsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val addDialog by viewModel.addDialog.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
     val builtInNames = builtInMuscleGroupLabels()
+
+    val searchState = rememberTextFieldState()
+    LaunchedEffect(searchState) {
+        snapshotFlow { searchState.text.toString() }.collect(viewModel::onQueryChange)
+    }
+    val searching = searchState.text.isNotBlank()
 
     Scaffold(
         topBar = {
@@ -75,9 +91,39 @@ fun ExerciseGroupsScreen(
                 // Leaves room so the last row is not hidden behind the floating button.
                 contentPadding = PaddingValues(bottom = FAB_CLEARANCE),
             ) {
-                items(items = state.groups, key = { it.group.key }) { summary ->
-                    GroupRow(summary = summary, onClick = { onGroupClick(summary.group) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                item(key = "search") { SearchField(state = searchState) }
+                if (searching) {
+                    if (searchResults.isEmpty()) {
+                        item(key = "no-results") {
+                            Text(
+                                text = stringResource(R.string.exercises_search_no_results),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(Spacing.Medium),
+                            )
+                        }
+                    }
+                    items(items = searchResults, key = { "result-${it.id}" }) { exercise ->
+                        ExerciseRow(
+                            exercise = exercise,
+                            isPicker = isPicker,
+                            onClick = { onExerciseClick(exercise) },
+                            subtitle = stringResource(
+                                R.string.exercise_group_and_equipment,
+                                exercise.muscleGroup.label(),
+                                stringResource(exercise.equipment.labelRes()),
+                            ),
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                } else {
+                    if (recent.isNotEmpty()) {
+                        item(key = "recent") { RecentRow(recent = recent, onClick = onExerciseClick) }
+                    }
+                    items(items = state.groups, key = { it.group.key }) { summary ->
+                        GroupRow(summary = summary, onClick = { onGroupClick(summary.group) })
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
         }
@@ -94,6 +140,31 @@ fun ExerciseGroupsScreen(
             onDismiss = viewModel::onAddDismiss,
         )
     }
+}
+
+/** The exercises used most recently, as chips that scroll sideways. */
+@Composable
+private fun RecentRow(
+    recent: List<Exercise>,
+    onClick: (Exercise) -> Unit,
+) {
+    Column(modifier = Modifier.padding(bottom = Spacing.Small), verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+        Text(
+            text = stringResource(R.string.exercises_recent).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.Medium),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.Medium),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        ) {
+            items(items = recent, key = { it.id }) { exercise ->
+                AssistChip(onClick = { onClick(exercise) }, label = { Text(text = exercise.name) })
+            }
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

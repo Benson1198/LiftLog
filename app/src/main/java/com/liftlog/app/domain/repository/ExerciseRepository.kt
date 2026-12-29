@@ -12,6 +12,9 @@ interface ExerciseRepository {
     /** Exercises matching [filter], sorted by name (case-insensitive). */
     fun observeExercises(filter: ExerciseFilter = ExerciseFilter()): Flow<List<Exercise>>
 
+    /** The exercises used in a workout most recently, newest first, at most [limit]. */
+    fun observeRecentExercises(limit: Int): Flow<List<Exercise>>
+
     /**
      * Every muscle group with its exercise count: the built-in groups in their usual order, then
      * the user-added ones by name. Updates when exercises or groups change.

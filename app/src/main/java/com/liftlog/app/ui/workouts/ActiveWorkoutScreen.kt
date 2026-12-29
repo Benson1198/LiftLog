@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 fun ActiveWorkoutScreen(
     onBack: () -> Unit,
     onAddExercise: () -> Unit,
+    onOpenExercise: (exerciseId: Long) -> Unit,
     /** Exercise chosen in the picker, handed back by navigation; null when there is none. */
     pickedExerciseId: Long?,
     onPickedExerciseHandled: () -> Unit,
@@ -99,6 +100,7 @@ fun ActiveWorkoutScreen(
             viewModel = viewModel,
             onBack = onBack,
             onAddExercise = onAddExercise,
+            onOpenExercise = onOpenExercise,
         )
     }
 }
@@ -121,6 +123,7 @@ private fun ActiveWorkoutContent(
     viewModel: ActiveWorkoutViewModel,
     onBack: () -> Unit,
     onAddExercise: () -> Unit,
+    onOpenExercise: (exerciseId: Long) -> Unit,
 ) {
     val workout = state.workout
     var dialog by remember { mutableStateOf<WorkoutDialog?>(null) }
@@ -236,6 +239,7 @@ private fun ActiveWorkoutContent(
                     setActions = setActions,
                     onAddSet = { viewModel.onAddSet(entry.id) },
                     onRemove = { dialog = WorkoutDialog.RemoveExercise(entry) },
+                    onOpenExercise = { onOpenExercise(entry.exercise.id) },
                 )
             }
             item(key = "add-exercise") {

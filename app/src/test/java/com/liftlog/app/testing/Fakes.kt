@@ -151,6 +151,7 @@ class FakePersonalRecordRepository(initial: List<PersonalRecord> = emptyList()) 
 class FakeExerciseRepository(private val all: List<Exercise>) : ExerciseRepository {
     override fun observeExercises(filter: ExerciseFilter): Flow<List<Exercise>> = MutableStateFlow(all)
 
+    override fun observeRecentExercises(limit: Int): Flow<List<Exercise>> = error("Not used by this test")
     override fun observeMuscleGroups(): Flow<List<MuscleGroupSummary>> = error("Not used by this test")
 
     override suspend fun addMuscleGroup(name: String): Boolean = error("Not used by this test")
@@ -185,6 +186,7 @@ abstract class UnsupportedWorkoutRepository : WorkoutRepository {
     override suspend fun reopenWorkout(id: Long): Unit = unsupported()
     override suspend fun updateWorkoutDetails(id: Long, name: String?, note: String?, date: LocalDate): Unit = unsupported()
     override suspend fun deleteWorkout(id: Long): Unit = unsupported()
+    override suspend fun startWorkoutFromPrevious(sourceId: Long, date: LocalDate): Long? = unsupported()
     override suspend fun previousPerformance(exerciseId: Long, excludeWorkoutId: Long, onOrBefore: LocalDate): PreviousPerformance? =
         unsupported()
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long = unsupported()

@@ -36,7 +36,25 @@ class WorkoutsViewModel @Inject constructor(
             initialValue = RoutinesUiState.Loading,
         )
 
+    /** The numbers for the card at the top of the tab; null until the first load. */
+    val homeStats: StateFlow<HomeStats?> = workouts.observeWorkoutSummaries()
+        .map<_, HomeStats?> { finished -> HomeStatsCalculator.compute(finished, clock.today()) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
+
     private var starting = false
+
+    /**
+     * Starts a workout that repeats the newest finished one (same exercises and sets, nothing ticked)
+     * and reports its id. If a workout is already in progress that one is reported instead.
+     */
+    fun onRepeatLast(onStarted: (workoutId: Long) -> Unit) {
+        val last = homeStats.value?.last ?: return
+        start(onStarted) { workouts.startWorkoutFromPrevious(last.id, clock.today()) }
+    }
 
     /**
      * Starts a workout dated today and reports its id so the screen can open it. Taps that
@@ -51,12 +69,13 @@ class WorkoutsViewModel @Inject constructor(
     fun onStartRoutine(routineId: Long, onStarted: (workoutId: Long) -> Unit) =
         start(onStarted) { workouts.startWorkoutFromRoutine(routineId, clock.today()) }
 
-    private fun start(onStarted: (Long) -> Unit, create: suspend () -> Long) {
+    /** Runs [create] and reports the workout it returns; a null result (nothing was started) reports nothing. */
+    private fun start(onStarted: (Long) -> Unit, create: suspend () -> Long?) {
         if (starting) return
         starting = true
         viewModelScope.launch {
             try {
-                onStarted(create())
+                create()?.let(onStarted)
             } finally {
                 starting = false
             }

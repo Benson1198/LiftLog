@@ -31,7 +31,7 @@ fun previousHintText(
     unit: WeightUnit,
     today: LocalDate,
 ): String {
-    val whenText = whenText(previous.date, today)
+    val whenText = relativeDateText(previous.date, today)
     // Plain loops: composable calls are not allowed inside a non-inline lambda such as joinToString's.
     val parts = mutableListOf<String>()
     for (set in previous.sets.take(MAX_SETS_SHOWN)) parts += setText(set, tracking, unit)
@@ -41,7 +41,7 @@ fun previousHintText(
 }
 
 @Composable
-private fun whenText(date: LocalDate, today: LocalDate): String {
+internal fun relativeDateText(date: LocalDate, today: LocalDate): String {
     val days = ChronoUnit.DAYS.between(date, today).toInt()
     return when {
         days <= 0 -> stringResource(R.string.previous_when_today)
@@ -52,7 +52,7 @@ private fun whenText(date: LocalDate, today: LocalDate): String {
 }
 
 @Composable
-private fun setText(set: WorkoutSet, tracking: TrackingType, unit: WeightUnit): String {
+internal fun setText(set: WorkoutSet, tracking: TrackingType, unit: WeightUnit): String {
     val withUnit = R.string.value_with_unit
     return when (tracking) {
         TrackingType.WEIGHT_REPS -> stringResource(

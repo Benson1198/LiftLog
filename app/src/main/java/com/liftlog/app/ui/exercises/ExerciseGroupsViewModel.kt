@@ -2,13 +2,18 @@ package com.liftlog.app.ui.exercises
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.ExerciseFilter
 import com.liftlog.app.domain.repository.ExerciseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,6 +30,32 @@ class ExerciseGroupsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = ExerciseGroupsUiState.Loading,
+        )
+
+    private val query = MutableStateFlow("")
+
+    fun onQueryChange(text: String) {
+        query.value = text
+    }
+
+    /** Exercises of every muscle group whose name contains the typed text; empty while the field is blank. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val searchResults: StateFlow<List<Exercise>> = query
+        .flatMapLatest { text ->
+            if (text.isBlank()) flowOf(emptyList()) else repository.observeExercises(ExerciseFilter(query = text))
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList(),
+        )
+
+    /** The exercises used in a workout most recently, for one-tap picking. */
+    val recent: StateFlow<List<Exercise>> = repository.observeRecentExercises(RECENT_LIMIT)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList(),
         )
 
     private val _addDialog = MutableStateFlow<AddMuscleGroupState?>(null)
@@ -69,5 +100,6 @@ class ExerciseGroupsViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val RECENT_LIMIT = 8
     }
 }

@@ -2,6 +2,7 @@ package com.liftlog.app.ui.progress
 
 import com.liftlog.app.domain.model.Equipment
 import com.liftlog.app.domain.model.Exercise
+import com.liftlog.app.domain.model.ExerciseSession
 import com.liftlog.app.domain.model.MuscleGroup
 import com.liftlog.app.domain.model.ProgressMetric
 import com.liftlog.app.domain.model.ProgressRange
@@ -42,6 +43,9 @@ private class FakeProgressRepository(
 
     override fun observeSetPoints(exerciseId: Long): Flow<List<SetPoint>> =
         sets.map { it[exerciseId].orEmpty() }
+
+    override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseSession>> =
+        sets.map { emptyList() }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
