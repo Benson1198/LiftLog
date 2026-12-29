@@ -11,6 +11,10 @@ A native Android workout logger in the style of FitNotes. Material 3, light and 
   <img src="docs/screenshots/history-dark.png" width="150" alt="History calendar, dark theme">
 </p>
 
+## Download
+
+[**LiftLog.apk**](LiftLog.apk) is a release build (v0.1.0) you can install directly. On the phone, open the file and allow "Install unknown apps" for your browser or file manager when asked. Android may show a Play Protect notice because the app is not from the Play Store.
+
 ## Features
 
 - **Logging**: workouts, exercises, sets (weight, reps, warm-up, notes), tick sets as you go, rest timer, undo for a deleted set. Cardio logs time, distance and calories; jump rope logs time and skips.
