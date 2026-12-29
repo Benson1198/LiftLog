@@ -258,6 +258,21 @@ abstract class WorkoutDao {
     @Query("DELETE FROM workout_set WHERE id = :id")
     abstract suspend fun deleteSet(id: Long)
 
+    @Query("SELECT COUNT(*) FROM workout_exercise WHERE id = :id")
+    abstract suspend fun countWorkoutExercise(id: Long): Int
+
+    /**
+     * Puts back a set that was deleted (undo), at its old position and with its values and tick, and
+     * works its records out again. Returns the new id, or null if its exercise entry is gone too.
+     */
+    @Transaction
+    open suspend fun restoreSet(workoutExerciseId: Long, set: WorkoutSetEntity): Long? {
+        if (countWorkoutExercise(workoutExerciseId) == 0) return null
+        val id = insertSet(set.copy(id = 0, workoutExerciseId = workoutExerciseId))
+        refreshRecords(id)
+        return id
+    }
+
     // --- Sets that can set personal records -------------------------------------------------
     //
     // A set's personal records are worked out when it is ticked as done and re-worked whenever

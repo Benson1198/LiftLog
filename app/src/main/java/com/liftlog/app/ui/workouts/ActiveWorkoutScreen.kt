@@ -25,8 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -127,6 +129,34 @@ private fun ActiveWorkoutContent(
     val scope = rememberCoroutineScope()
     val routineSavedMessage = stringResource(R.string.workout_saved_as_routine)
 
+    // "Set deleted - Undo": shown until it times out, is dismissed, or another set is deleted.
+    val deletedSet by viewModel.deletedSet.collectAsStateWithLifecycle()
+    val setDeletedMessage = stringResource(R.string.set_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(deletedSet?.id) {
+        val deleted = deletedSet ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = setDeletedMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.onUndoDeleteSet()
+        } else {
+            viewModel.onDeletedSetDismissed(deleted.id)
+        }
+    }
+
+    val finishSummary by viewModel.finishSummary.collectAsStateWithLifecycle()
+    finishSummary?.let { summary ->
+        FinishSummaryDialog(
+            summary = summary,
+            unit = state.unit,
+            showDuration = state.showWorkoutTime,
+            onDone = onBack,
+        )
+    }
+
     val setActions = remember(viewModel) {
         SetActions(
             onValuesChange = viewModel::onSetValuesChange,
@@ -159,7 +189,7 @@ private fun ActiveWorkoutContent(
                 onBack = onBack,
                 actions = {
                     if (!workout.isFinished) {
-                        TextButton(onClick = { viewModel.onFinish(onDone = onBack) }) {
+                        TextButton(onClick = viewModel::onFinishWithSummary) {
                             Text(text = stringResource(R.string.workout_finish))
                         }
                     }

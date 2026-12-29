@@ -14,6 +14,7 @@ import com.liftlog.app.domain.model.RestTimerSettings
 import com.liftlog.app.domain.model.Routine
 import com.liftlog.app.domain.model.ThemeMode
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.repository.ExerciseRepository
@@ -207,6 +208,7 @@ abstract class UnsupportedWorkoutRepository : WorkoutRepository {
     override suspend fun setSetCompleted(setId: Long, completed: Boolean): Unit = unsupported()
     override suspend fun duplicateSet(setId: Long): Long? = unsupported()
     override suspend fun deleteSet(setId: Long): Unit = unsupported()
+    override suspend fun restoreSet(workoutExerciseId: Long, set: WorkoutSet): Long? = unsupported()
     override suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long? = unsupported()
 
     private fun unsupported(): Nothing = error("Not used by this test")

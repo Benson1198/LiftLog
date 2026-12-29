@@ -152,6 +152,13 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
         )
     }
 
+    override suspend fun restoreSet(workoutExerciseId: Long, set: WorkoutSet): Long? {
+        if (workout.value!!.exercises.none { it.id == workoutExerciseId }) return null
+        val id = nextId++
+        mapExercise(workoutExerciseId) { entry -> entry.copy(sets = (entry.sets + set.copy(id = id)).sortedBy { it.position }) }
+        return id
+    }
+
     override suspend fun deleteSet(setId: Long) {
         workout.value = workout.value!!.let { w ->
             w.copy(exercises = w.exercises.map { e -> e.copy(sets = e.sets.filter { it.id != setId }) })
@@ -348,6 +355,72 @@ class ActiveWorkoutViewModelTest {
         viewModel.onAddSet(benchEntryId)
 
         assertEquals(75.0 to 10, sets().last().weightKg to sets().last().reps)
+    }
+
+    @Test
+    fun `finishing with a summary finishes the workout and adds up the ticked sets`() = runTest {
+        collectAll()
+        val a = repository.addSet(benchEntryId, 80.0, 8)
+        repository.addSet(benchEntryId, 90.0, 3) // not ticked
+        viewModel.onToggleCompleted(sets().single { it.id == a })
+        assertEquals(null, viewModel.finishSummary.value)
+
+        viewModel.onFinishWithSummary()
+
+        assertTrue(repository.finished)
+        val summary = viewModel.finishSummary.value!!
+        assertEquals(1, summary.setCount)
+        assertEquals(640.0, summary.volumeKg, 1e-9)
+        assertEquals("Push day", summary.name)
+    }
+
+    @Test
+    fun `finishing twice only counts once`() = runTest {
+        collectAll()
+
+        viewModel.onFinishWithSummary()
+        val first = viewModel.finishSummary.value
+        repository.finished = false
+        viewModel.onFinishWithSummary()
+
+        assertFalse("The second tap does nothing", repository.finished)
+        assertEquals(first, viewModel.finishSummary.value)
+    }
+
+    @Test
+    fun `a deleted set can be undone and comes back where it was with its values`() = runTest {
+        collectAll()
+        repository.addSet(benchEntryId, 60.0, 10)
+        val middle = repository.addSet(benchEntryId, 80.0, 8)
+        repository.addSet(benchEntryId, 100.0, 3)
+        viewModel.onToggleCompleted(sets().single { it.id == middle })
+
+        viewModel.onDeleteSet(middle)
+        assertEquals(2, sets().size)
+        val offer = viewModel.deletedSet.value!!
+        assertEquals(80.0, offer.set.weightKg, 0.0)
+
+        viewModel.onUndoDeleteSet()
+
+        assertEquals(listOf(60.0, 80.0, 100.0), sets().map { it.weightKg })
+        assertTrue("The tick comes back too", sets()[1].isCompleted)
+        assertNull(viewModel.deletedSet.value)
+    }
+
+    @Test
+    fun `dismissing an old undo offer leaves a newer one alone`() = runTest {
+        collectAll()
+        val first = repository.addSet(benchEntryId, 60.0, 10)
+        val second = repository.addSet(benchEntryId, 70.0, 10)
+
+        viewModel.onDeleteSet(first)
+        val firstOffer = viewModel.deletedSet.value!!
+        viewModel.onDeleteSet(second)
+        viewModel.onDeletedSetDismissed(firstOffer.id)
+
+        assertEquals(70.0, viewModel.deletedSet.value!!.set.weightKg, 0.0)
+        viewModel.onDeletedSetDismissed(viewModel.deletedSet.value!!.id)
+        assertNull(viewModel.deletedSet.value)
     }
 
     @Test

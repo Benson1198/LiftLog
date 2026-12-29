@@ -2,6 +2,7 @@ package com.liftlog.app.domain.repository
 
 import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.Workout
+import com.liftlog.app.domain.model.WorkoutSet
 import com.liftlog.app.domain.model.WorkoutSummary
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -84,4 +85,10 @@ interface WorkoutRepository {
     suspend fun duplicateSet(setId: Long): Long?
 
     suspend fun deleteSet(setId: Long)
+
+    /**
+     * Puts a deleted [set] back into exercise entry [workoutExerciseId] (undo): same position, values,
+     * warm-up flag, note and tick. Returns the new set id, or null if the exercise entry no longer exists.
+     */
+    suspend fun restoreSet(workoutExerciseId: Long, set: WorkoutSet): Long?
 }

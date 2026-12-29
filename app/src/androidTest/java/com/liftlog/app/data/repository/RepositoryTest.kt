@@ -243,6 +243,33 @@ class RepositoryTest {
     }
 
     @Test
+    fun aDeletedSetCanBeRestoredWithItsValuesAndRecords() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val workoutId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(workoutId, bench)
+        workouts.addSet(entry, 60.0, 10)
+        val heavy = workouts.addSet(entry, 100.0, 5, note = "paused")
+        workouts.addSet(entry, 90.0, 6)
+        workouts.setSetCompleted(heavy, true)
+        val before = workouts.observeWorkout(workoutId).first()!!.exercises.single().sets[1]
+
+        workouts.deleteSet(heavy)
+        assertEquals(2, workouts.observeWorkout(workoutId).first()!!.exercises.single().sets.size)
+        val restoredId = workouts.restoreSet(entry, before)!!
+
+        val sets = workouts.observeWorkout(workoutId).first()!!.exercises.single().sets
+        assertEquals(listOf(60.0, 100.0, 90.0), sets.map { it.weightKg })
+        val restored = sets[1]
+        assertEquals(restoredId, restored.id)
+        assertEquals("paused", restored.note)
+        assertNotNull("The tick comes back", restored.completedAt)
+
+        // Deleting the exercise entry as well makes the restore a harmless no-op.
+        workouts.removeExercise(entry)
+        assertNull(workouts.restoreSet(entry, before))
+    }
+
+    @Test
     fun updateWorkoutDetailsTrimsAndMovesTheDate() = runTest {
         val workoutId = workouts.startWorkout(today)
 

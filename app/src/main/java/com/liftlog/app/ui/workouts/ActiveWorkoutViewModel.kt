@@ -24,7 +24,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -152,6 +155,27 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    private val _finishSummary = MutableStateFlow<FinishSummary?>(null)
+
+    /** Set once the workout has been finished with [onFinishWithSummary]; the screen shows it, then leaves. */
+    val finishSummary: StateFlow<FinishSummary?> = _finishSummary.asStateFlow()
+
+    /**
+     * Marks the workout finished and works out its summary for the "Workout complete" screen (shown
+     * until the user closes it). Only the first call counts.
+     */
+    fun onFinishWithSummary() {
+        if (leaving) return
+        val content = uiState.value as? ActiveWorkoutUiState.Content ?: return
+        leaving = true
+        restTimer.stop()
+        viewModelScope.launch {
+            workouts.finishWorkout(workoutId)
+            val now = clock.nowMillis()
+            _finishSummary.value = FinishSummary.of(content.workout, content.records, now)
+        }
+    }
+
     /** Deletes the whole workout, then calls [onDone]. Only the first call counts. */
     fun onDiscard(onDone: () -> Unit) {
         if (leaving) return
@@ -221,8 +245,33 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch { workouts.duplicateSet(setId) }
     }
 
+    /** A set that was just deleted, kept briefly so the screen can offer "Undo". [id] tells one deletion from the next. */
+    data class DeletedSet(val id: Long, val workoutExerciseId: Long, val set: WorkoutSet)
+
+    private val _deletedSet = MutableStateFlow<DeletedSet?>(null)
+    val deletedSet: StateFlow<DeletedSet?> = _deletedSet.asStateFlow()
+    private var deletions = 0L
+
     fun onDeleteSet(setId: Long) {
-        viewModelScope.launch { workouts.deleteSet(setId) }
+        val entry = (uiState.value as? ActiveWorkoutUiState.Content)
+            ?.workout?.exercises?.firstOrNull { e -> e.sets.any { it.id == setId } }
+        val set = entry?.sets?.firstOrNull { it.id == setId }
+        viewModelScope.launch {
+            workouts.deleteSet(setId)
+            if (entry != null && set != null) _deletedSet.value = DeletedSet(++deletions, entry.id, set)
+        }
+    }
+
+    /** Puts the last deleted set back. */
+    fun onUndoDeleteSet() {
+        val deleted = _deletedSet.value ?: return
+        _deletedSet.value = null
+        viewModelScope.launch { workouts.restoreSet(deleted.workoutExerciseId, deleted.set) }
+    }
+
+    /** The "Undo" offer for deletion [id] timed out or was dismissed. A newer deletion is left alone. */
+    fun onDeletedSetDismissed(id: Long) {
+        _deletedSet.update { if (it?.id == id) null else it }
     }
 
     /**

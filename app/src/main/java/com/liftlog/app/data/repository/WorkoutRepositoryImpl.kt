@@ -3,6 +3,7 @@ package com.liftlog.app.data.repository
 import com.liftlog.app.data.db.dao.RoutineDao
 import com.liftlog.app.data.db.dao.WorkoutDao
 import com.liftlog.app.data.db.entity.WorkoutEntity
+import com.liftlog.app.data.db.entity.WorkoutSetEntity
 import com.liftlog.app.data.mapper.toDomain
 import com.liftlog.app.domain.model.PreviousPerformance
 import com.liftlog.app.domain.model.Workout
@@ -153,6 +154,22 @@ class WorkoutRepositoryImpl @Inject constructor(
     override suspend fun duplicateSet(setId: Long): Long? = workoutDao.duplicateSetAtEnd(setId)
 
     override suspend fun deleteSet(setId: Long) = workoutDao.deleteSet(setId)
+
+    override suspend fun restoreSet(workoutExerciseId: Long, set: WorkoutSet): Long? = workoutDao.restoreSet(
+        workoutExerciseId,
+        WorkoutSetEntity(
+            workoutExerciseId = workoutExerciseId,
+            position = set.position,
+            weightKg = set.weightKg,
+            reps = set.reps,
+            isWarmup = set.isWarmup,
+            note = set.note,
+            completedAt = set.completedAt,
+            durationSec = set.durationSeconds,
+            distanceM = set.distanceMeters,
+            calories = set.calories,
+        ),
+    )
 
     private fun newWorkout(date: LocalDate, name: String?, routineId: Long?) = WorkoutEntity(
         date = date,
