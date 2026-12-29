@@ -185,6 +185,7 @@ private fun ActiveWorkoutContent(
                 WorkoutHeaderCard(
                     workout = workout,
                     today = today,
+                    showTime = state.showWorkoutTime,
                     elapsedMillis = elapsedMillis,
                     onRenameClick = { dialog = WorkoutDialog.Rename },
                     onDateClick = { dialog = WorkoutDialog.Date },

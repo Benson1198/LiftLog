@@ -213,6 +213,71 @@ class RepositoryTest {
     }
 
     @Test
+    fun copyingAWorkoutMakesAFinishedUntickedCopyOnTheChosenDate() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val row = exercises.createCustomExercise("Row", MuscleGroup.BACK, Equipment.BARBELL)
+        val sourceId = workouts.startWorkout(today, name = "Upper")
+        val benchEntry = workouts.addExercise(sourceId, bench)
+        workouts.addSet(benchEntry, 40.0, 10, isWarmup = true)
+        val workingSet = workouts.addSet(benchEntry, 80.0, 8, note = "paused")
+        workouts.addExercise(sourceId, row)
+        workouts.setSetCompleted(workingSet, true)
+        workouts.updateWorkoutDetails(sourceId, name = "Upper", note = "felt good", date = today)
+        workouts.finishWorkout(sourceId)
+        clock.now = 5_000L
+        val target = today.plusDays(7)
+
+        val copyId = workouts.copyWorkout(sourceId, target)!!
+
+        val copy = workouts.observeWorkout(copyId).first()!!
+        assertTrue(copyId != sourceId)
+        assertEquals(target, copy.date)
+        assertEquals("Upper", copy.name)
+        assertEquals("felt good", copy.note)
+        assertTrue("The copy is finished so it shows in History", copy.isFinished)
+        assertEquals(5_000L, copy.startedAt)
+        assertEquals(5_000L, copy.endedAt)
+        assertEquals(listOf("Bench", "Row"), copy.exercises.map { it.exercise.name })
+        val benchSets = copy.exercises[0].sets
+        assertEquals(listOf(40.0 to 10, 80.0 to 8), benchSets.map { it.weightKg to it.reps })
+        assertEquals(listOf(true, false), benchSets.map { it.isWarmup })
+        assertEquals(listOf(null, "paused"), benchSets.map { it.note })
+        assertTrue("Copied sets are not ticked", benchSets.all { it.completedAt == null })
+        assertTrue(copy.exercises[1].sets.isEmpty())
+
+        // The original is untouched, and the copy appears in the history with no counted sets.
+        val original = workouts.observeWorkout(sourceId).first()!!
+        assertEquals(today, original.date)
+        assertNotNull(original.exercises[0].sets[1].completedAt)
+        val summaries = workouts.observeWorkoutSummaries().first()
+        assertEquals(setOf(sourceId, copyId), summaries.map { it.id }.toSet())
+        assertEquals(0, summaries.first { it.id == copyId }.setCount)
+        assertEquals(1, summaries.first { it.id == sourceId }.setCount)
+    }
+
+    @Test
+    fun copyingAWorkoutDoesNotCreateRecordsAndMissingSourcesReturnNull() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val sourceId = workouts.startWorkout(today)
+        val entry = workouts.addExercise(sourceId, bench)
+        val set = workouts.addSet(entry, 100.0, 5)
+        workouts.setSetCompleted(set, true)
+        workouts.finishWorkout(sourceId)
+        val recordsBefore = db.personalRecordDao().observeForWorkout(sourceId).first().size
+
+        val copyId = workouts.copyWorkout(sourceId, today.plusDays(1))!!
+
+        assertTrue(db.personalRecordDao().observeForWorkout(copyId).first().isEmpty())
+        assertEquals(recordsBefore, db.personalRecordDao().observeForWorkout(sourceId).first().size)
+        assertNull(workouts.copyWorkout(999_999L, today))
+        // Copying also works while another workout is in progress.
+        val active = workouts.startWorkout(today)
+        assertEquals(active, workouts.observeActiveWorkout().first()!!.id)
+        assertNotNull(workouts.copyWorkout(sourceId, today.plusDays(2)))
+        assertEquals(active, workouts.observeActiveWorkout().first()!!.id)
+    }
+
+    @Test
     fun routineFromWorkoutCountsOnlyWorkingSets() = runTest {
         val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
         val stretch = exercises.createCustomExercise("Stretch", MuscleGroup.ABS, Equipment.BODYWEIGHT)

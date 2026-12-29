@@ -37,11 +37,13 @@ class SettingsViewModel @Inject constructor(
         settings.dynamicColor,
         settings.weightUnit,
         settings.restTimer,
-    ) { themeMode, dynamicColor, weightUnit, restTimer ->
+        settings.showWorkoutTime,
+    ) { themeMode, dynamicColor, weightUnit, restTimer, showWorkoutTime ->
         SettingsUiState.Content(
             appearance = AppearanceSettings(themeMode, dynamicColor),
             weightUnit = weightUnit,
             restTimer = restTimer,
+            showWorkoutTime = showWorkoutTime,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -59,6 +61,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onWeightUnitSelected(unit: WeightUnit) {
         viewModelScope.launch { settings.setWeightUnit(unit) }
+    }
+
+    fun onShowWorkoutTimeChanged(show: Boolean) {
+        viewModelScope.launch { settings.setShowWorkoutTime(show) }
     }
 
     fun onRestTimerEnabledChanged(enabled: Boolean) {

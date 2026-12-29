@@ -50,6 +50,14 @@ class DataStoreSettingsRepository @Inject constructor(
         }
         .distinctUntilChanged()
 
+    override val showWorkoutTime: Flow<Boolean> = preferences
+        .map { prefs -> prefs[KEY_SHOW_WORKOUT_TIME] ?: DEFAULT_SHOW_WORKOUT_TIME }
+        .distinctUntilChanged()
+
+    override suspend fun setShowWorkoutTime(show: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_WORKOUT_TIME] = show }
+    }
+
     override suspend fun setRestTimerEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_REST_ENABLED] = enabled }
     }
@@ -72,6 +80,8 @@ class DataStoreSettingsRepository @Inject constructor(
 
     companion object {
         const val DEFAULT_DYNAMIC_COLOR = false
+        const val DEFAULT_SHOW_WORKOUT_TIME = false
+        private val KEY_SHOW_WORKOUT_TIME = booleanPreferencesKey("show_workout_time")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_WEIGHT_UNIT = stringPreferencesKey("weight_unit")

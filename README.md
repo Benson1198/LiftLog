@@ -6,16 +6,16 @@ A native Android workout logger in the style of FitNotes, with a Material 3 UI, 
 
 - **Exercise library**: about 100 preloaded exercises plus your own custom ones, with search and muscle-group filters.
 - **Workout logging**: start a workout, add exercises, log sets (weight, reps, warm-up flag, notes), tick sets off as you go.
-- **History**: calendar and list views of finished workouts, with volume, set counts and duration.
+- **History**: calendar and list views of finished workouts, with volume and set counts (and duration, if you switch Workout time on). The three-dots menu on a workout offers **Copy workout** (pick a day in a pop-up calendar and the copy is made), **Save as routine** and Delete.
 - **Progress charts**: max weight, estimated 1RM (Epley) or volume per exercise over 1M / 3M / 6M / all time.
 - **Body weight**: log readings and chart them.
 - **Routines**: save a workout as a routine, or build one, and start it in one tap.
 - **Personal records**: heaviest weight, best estimated 1RM and most reps at a weight are detected as you tick sets, with a "NEW PR" chip.
 - **Rest timer**: a countdown starts when you tick a set, with -15 / +15 / Skip and a vibration alert.
 - **Backup and restore**: export everything to one JSON file and restore it, through the system file picker.
-- **Settings**: theme, dynamic color, kg / lb, rest timer.
+- **Settings**: theme, dynamic color, kg / lb, workout time (off by default), rest timer.
 
-Only sets that are ticked as done count toward volume, set counts, History, Progress and personal records. Weights are stored in kg and converted for display.
+Only sets that are ticked as done count toward volume, set counts, History, Progress and personal records. A copied workout starts with its sets un-ticked, so it adds nothing until you tick them. Weights are stored in kg and converted for display.
 
 ## Tech stack
 
@@ -78,7 +78,7 @@ $env:ANDROID_SERIAL = 'emulator-5554'   # pin the device, see the warning below
 
 **Warning:** `connectedDebugAndroidTest` runs on every connected device and uninstalls the app from each one afterwards, which erases the app's data. Always pin a single emulator with `ANDROID_SERIAL` (check `adb devices`) and never leave your own phone connected while you run it.
 
-Current results: 217 JVM tests and 96 device tests, all passing.
+Current results: 227 JVM tests and 99 device tests, all passing.
 
 ## Backup format
 

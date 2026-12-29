@@ -60,6 +60,7 @@ private class FakeWorkoutRepository(initial: Workout?) : WorkoutRepository {
     override suspend fun startWorkout(date: LocalDate, name: String?): Long = WORKOUT_ID
     override suspend fun startWorkoutFromRoutine(routineId: Long, date: LocalDate): Long = WORKOUT_ID
     override suspend fun reopenWorkout(id: Long) = Unit
+    override suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long? = null
     override suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, isWarmup: Boolean, note: String?) = Unit
 
     override suspend fun finishWorkout(id: Long) {
@@ -544,6 +545,7 @@ class ActiveWorkoutViewModelTest {
 
     @Test
     fun `elapsed time counts from the start while in progress`() = runTest {
+        settings.showTime.value = true
         clock.now = 9_000L
         collectAll()
 
@@ -552,11 +554,35 @@ class ActiveWorkoutViewModelTest {
 
     @Test
     fun `elapsed time of a finished workout is fixed`() = runTest {
+        settings.showTime.value = true
         repository.workout.value = emptyWorkout.copy(endedAt = 7_500L)
         clock.now = 99_000L
         collectAll()
 
         assertEquals(3_500L, viewModel.elapsedMillis.value)
+    }
+
+    @Test
+    fun `workout time is off by default and then nothing is timed`() = runTest {
+        clock.now = 9_000L
+        collectAll()
+
+        assertFalse((viewModel.uiState.value as ActiveWorkoutUiState.Content).showWorkoutTime)
+        assertEquals(0L, viewModel.elapsedMillis.value)
+    }
+
+    @Test
+    fun `switching workout time on starts the clock and off stops it`() = runTest {
+        clock.now = 9_000L
+        collectAll()
+
+        settings.showTime.value = true
+        assertTrue((viewModel.uiState.value as ActiveWorkoutUiState.Content).showWorkoutTime)
+        assertEquals(5_000L, viewModel.elapsedMillis.value)
+
+        settings.showTime.value = false
+        assertFalse((viewModel.uiState.value as ActiveWorkoutUiState.Content).showWorkoutTime)
+        assertEquals(0L, viewModel.elapsedMillis.value)
     }
 
     @Test

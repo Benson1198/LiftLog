@@ -11,5 +11,6 @@ sealed interface SettingsUiState {
         val appearance: AppearanceSettings,
         val weightUnit: WeightUnit,
         val restTimer: RestTimerSettings = RestTimerSettings(),
+        val showWorkoutTime: Boolean = false,
     ) : SettingsUiState
 }

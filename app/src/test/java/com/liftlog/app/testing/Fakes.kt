@@ -46,6 +46,13 @@ class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : Settings
     val rest = MutableStateFlow(RestTimerSettings())
     override val restTimer: Flow<RestTimerSettings> = rest
 
+    val showTime = MutableStateFlow(false)
+    override val showWorkoutTime: Flow<Boolean> = showTime
+
+    override suspend fun setShowWorkoutTime(show: Boolean) {
+        showTime.value = show
+    }
+
     override suspend fun setRestTimerEnabled(enabled: Boolean) {
         rest.value = rest.value.copy(enabled = enabled)
     }
@@ -176,6 +183,7 @@ abstract class UnsupportedWorkoutRepository : WorkoutRepository {
     override suspend fun setSetCompleted(setId: Long, completed: Boolean): Unit = unsupported()
     override suspend fun duplicateSet(setId: Long): Long? = unsupported()
     override suspend fun deleteSet(setId: Long): Unit = unsupported()
+    override suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long? = unsupported()
 
     private fun unsupported(): Nothing = error("Not used by this test")
 }

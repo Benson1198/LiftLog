@@ -149,6 +149,28 @@ abstract class WorkoutDao {
         return workoutId
     }
 
+    /**
+     * Copies workout [sourceId] to [date] as a finished workout with the same exercises and sets.
+     * Copied sets are not ticked as done (no completedAt), so no records or volume are created.
+     * Returns the new workout's id, or null if the source is gone.
+     */
+    @Transaction
+    open suspend fun copyWorkout(sourceId: Long, date: LocalDate, startedAt: Long, endedAt: Long): Long? {
+        val source = getWorkout(sourceId) ?: return null
+        val newId = insertWorkout(
+            source.workout.copy(id = 0, date = date, startedAt = startedAt, endedAt = endedAt),
+        )
+        source.exercises.sortedBy { it.workoutExercise.position }.forEachIndexed { index, entry ->
+            val entryId = insertWorkoutExercise(
+                WorkoutExerciseEntity(workoutId = newId, exerciseId = entry.workoutExercise.exerciseId, position = index),
+            )
+            entry.sets.sortedBy { it.position }.forEachIndexed { setIndex, set ->
+                insertSet(set.copy(id = 0, workoutExerciseId = entryId, position = setIndex, completedAt = null))
+            }
+        }
+        return newId
+    }
+
     // --- Sets -------------------------------------------------------------------------------
 
     @Insert

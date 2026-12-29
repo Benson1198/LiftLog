@@ -35,6 +35,14 @@ interface WorkoutRepository {
 
     suspend fun deleteWorkout(id: Long)
 
+    /**
+     * Copies a workout to [date] as a finished workout (so it shows in History and the calendar):
+     * same name, note, exercises and sets (weight, reps, warm-up flag, note). The copied sets are
+     * NOT ticked as done, so the copy adds no volume and no personal records until they are ticked.
+     * Returns the new workout's id, or null if [sourceId] no longer exists.
+     */
+    suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long?
+
     suspend fun addExercise(workoutId: Long, exerciseId: Long): Long
 
     suspend fun removeExercise(workoutExerciseId: Long)

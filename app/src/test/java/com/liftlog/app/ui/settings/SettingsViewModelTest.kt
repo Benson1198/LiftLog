@@ -62,6 +62,18 @@ class SettingsViewModelTest {
         assertFalse("dynamic color is opt-in", state.appearance.dynamicColor)
         assertEquals(WeightUnit.KG, state.weightUnit)
         assertEquals(RestTimerSettings(enabled = true, seconds = 90), state.restTimer)
+        assertFalse("workout time is opt-in", state.showWorkoutTime)
+    }
+
+    @Test
+    fun `workout time can be switched on and off`() = runTest {
+        collectState()
+
+        viewModel.onShowWorkoutTimeChanged(true)
+        assertTrue(content().showWorkoutTime)
+
+        viewModel.onShowWorkoutTimeChanged(false)
+        assertFalse(content().showWorkoutTime)
     }
 
     @Test

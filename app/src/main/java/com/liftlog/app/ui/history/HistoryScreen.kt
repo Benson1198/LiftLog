@@ -18,10 +18,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -29,8 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.R
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.ui.components.ConfirmDialog
+import com.liftlog.app.ui.components.DatePickDialog
 import com.liftlog.app.ui.components.EmptyState
 import com.liftlog.app.ui.components.LiftLogTopBar
+import com.liftlog.app.ui.components.TextInputDialog
 import com.liftlog.app.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -44,9 +50,28 @@ fun HistoryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
+    val pendingCopy by viewModel.pendingCopy.collectAsStateWithLifecycle()
+    val pendingRoutine by viewModel.pendingRoutine.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val actions = HistoryCardActions(
+        onOpen = onOpenWorkout,
+        onCopy = viewModel::onCopyRequested,
+        onSaveAsRoutine = viewModel::onSaveAsRoutineRequested,
+        onDelete = viewModel::onDeleteRequested,
+    )
+
+    val messageText = message?.let { historyMessageText(it) }
+    LaunchedEffect(messageText) {
+        if (messageText != null) {
+            snackbarHostState.showSnackbar(messageText)
+            viewModel.onMessageShown()
+        }
+    }
 
     val content = uiState as? HistoryUiState.Content
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             LiftLogTopBar(
                 title = stringResource(R.string.nav_history),
@@ -81,14 +106,9 @@ fun HistoryScreen(
                                 onDateSelected = viewModel::onDateSelected,
                                 onPreviousMonth = viewModel::onPreviousMonth,
                                 onNextMonth = viewModel::onNextMonth,
-                                onOpen = onOpenWorkout,
-                                onDelete = viewModel::onDeleteRequested,
+                                actions = actions,
                             )
-                            HistoryMode.LIST -> ListContent(
-                                state = state,
-                                onOpen = onOpenWorkout,
-                                onDelete = viewModel::onDeleteRequested,
-                            )
+                            HistoryMode.LIST -> ListContent(state = state, actions = actions)
                         }
                     }
                 }
@@ -105,6 +125,42 @@ fun HistoryScreen(
             onDismiss = viewModel::onDeleteDismissed,
         )
     }
+    pendingCopy?.let { source ->
+        // Tapping a day copies the workout there; nothing else to confirm.
+        DatePickDialog(
+            title = stringResource(R.string.history_copy_to_title),
+            initialDisplayedMonth = source.date,
+            onPicked = viewModel::onCopyToDate,
+            onDismiss = viewModel::onCopyDismissed,
+        )
+    }
+    pendingRoutine?.let { source ->
+        TextInputDialog(
+            title = stringResource(R.string.workout_save_as_routine_title),
+            label = stringResource(R.string.routine_name_label),
+            initialText = source.name.orEmpty(),
+            // A blank name keeps the dialog open instead of silently doing nothing.
+            onConfirm = { name -> viewModel.onSaveAsRoutineConfirmed(name) },
+            onDismiss = viewModel::onSaveAsRoutineDismissed,
+        )
+    }
+}
+
+/** What the three-dots menu of a history card can do. */
+private class HistoryCardActions(
+    val onOpen: (Long) -> Unit,
+    val onCopy: (WorkoutSummary) -> Unit,
+    val onSaveAsRoutine: (WorkoutSummary) -> Unit,
+    val onDelete: (WorkoutSummary) -> Unit,
+)
+
+@Composable
+private fun historyMessageText(message: HistoryMessage): String = when (message) {
+    is HistoryMessage.Copied -> stringResource(
+        R.string.history_copied,
+        message.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())),
+    )
+    HistoryMessage.SavedAsRoutine -> stringResource(R.string.workout_saved_as_routine)
 }
 
 @Composable
@@ -141,8 +197,7 @@ private fun CalendarContent(
     onDateSelected: (LocalDate) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    onOpen: (Long) -> Unit,
-    onDelete: (WorkoutSummary) -> Unit,
+    actions: HistoryCardActions,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(vertical = Spacing.Small),
@@ -190,8 +245,11 @@ private fun CalendarContent(
                 summary = workout,
                 unit = state.unit,
                 showDate = false,
-                onOpen = { onOpen(workout.id) },
-                onDelete = { onDelete(workout) },
+                showDuration = state.showDuration,
+                onOpen = { actions.onOpen(workout.id) },
+                onCopy = { actions.onCopy(workout) },
+                onSaveAsRoutine = { actions.onSaveAsRoutine(workout) },
+                onDelete = { actions.onDelete(workout) },
             )
         }
     }
@@ -201,8 +259,7 @@ private fun CalendarContent(
 @Composable
 private fun ListContent(
     state: HistoryUiState.Content,
-    onOpen: (Long) -> Unit,
-    onDelete: (WorkoutSummary) -> Unit,
+    actions: HistoryCardActions,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(horizontal = Spacing.Medium, vertical = Spacing.Small),
@@ -227,8 +284,11 @@ private fun ListContent(
                     summary = workout,
                     unit = state.unit,
                     showDate = true,
-                    onOpen = { onOpen(workout.id) },
-                    onDelete = { onDelete(workout) },
+                    showDuration = state.showDuration,
+                    onOpen = { actions.onOpen(workout.id) },
+                    onCopy = { actions.onCopy(workout) },
+                    onSaveAsRoutine = { actions.onSaveAsRoutine(workout) },
+                    onDelete = { actions.onDelete(workout) },
                 )
             }
         }

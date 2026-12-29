@@ -3,6 +3,7 @@ package com.liftlog.app.ui.history
 import com.liftlog.app.domain.model.WeightUnit
 import com.liftlog.app.domain.model.WorkoutSummary
 import com.liftlog.app.testing.FakeClock
+import com.liftlog.app.testing.FakeRoutineRepository
 import com.liftlog.app.testing.FakeSettingsRepository
 import com.liftlog.app.testing.UnsupportedWorkoutRepository
 import java.time.LocalDate
@@ -36,6 +37,14 @@ private class FakeHistoryRepository(initial: List<WorkoutSummary>) : Unsupported
         deletedIds += id
         summaries.value = summaries.value.filterNot { it.id == id }
     }
+
+    val copies = mutableListOf<Pair<Long, LocalDate>>()
+    var copyResult: Long? = 500L
+
+    override suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long? {
+        copies += sourceId to date
+        return copyResult
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +70,7 @@ class HistoryViewModelTest {
     private val nov30 = summary(1, LocalDate.of(2026, 11, 30))
 
     private lateinit var repository: FakeHistoryRepository
+    private lateinit var routines: FakeRoutineRepository
     private lateinit var settings: FakeSettingsRepository
     private lateinit var clock: FakeClock
     private lateinit var viewModel: HistoryViewModel
@@ -71,7 +81,8 @@ class HistoryViewModelTest {
         repository = FakeHistoryRepository(listOf(dec28, dec20a, dec20b, nov30))
         settings = FakeSettingsRepository()
         clock = FakeClock(todayDate = today)
-        viewModel = HistoryViewModel(repository, settings, clock)
+        routines = FakeRoutineRepository()
+        viewModel = HistoryViewModel(repository, routines, settings, clock)
     }
 
     @After
@@ -209,5 +220,95 @@ class HistoryViewModelTest {
         viewModel.onDeleteConfirmed()
 
         assertTrue(repository.deletedIds.isEmpty())
+    }
+
+    @Test
+    fun `picking a date copies the workout there, jumps the calendar to it and reports it`() = runTest {
+        collectState()
+        val target = LocalDate.of(2027, 1, 5)
+
+        viewModel.onCopyRequested(dec28)
+        assertEquals(dec28, viewModel.pendingCopy.value)
+        viewModel.onCopyToDate(target)
+
+        assertEquals(listOf(4L to target), repository.copies)
+        assertNull(viewModel.pendingCopy.value)
+        assertEquals(YearMonth.of(2027, 1), content().month)
+        assertEquals(target, content().selectedDate)
+        assertEquals(HistoryMessage.Copied(target), viewModel.message.value)
+
+        viewModel.onMessageShown()
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun `cancelling the copy picker copies nothing`() = runTest {
+        collectState()
+
+        viewModel.onCopyRequested(dec28)
+        viewModel.onCopyDismissed()
+        viewModel.onCopyToDate(LocalDate.of(2027, 1, 5))
+
+        assertTrue(repository.copies.isEmpty())
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun `a second date tap after the copy started does not copy twice`() = runTest {
+        collectState()
+
+        viewModel.onCopyRequested(dec28)
+        viewModel.onCopyToDate(LocalDate.of(2027, 1, 5))
+        viewModel.onCopyToDate(LocalDate.of(2027, 1, 6))
+
+        assertEquals(1, repository.copies.size)
+    }
+
+    @Test
+    fun `a copy of a workout that is gone changes nothing and says nothing`() = runTest {
+        collectState()
+        repository.copyResult = null
+
+        viewModel.onCopyRequested(dec28)
+        viewModel.onCopyToDate(LocalDate.of(2027, 1, 5))
+
+        assertEquals(YearMonth.of(2026, 12), content().month)
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun `save as routine uses the typed name trimmed and reports success`() = runTest {
+        collectState()
+
+        viewModel.onSaveAsRoutineRequested(dec28)
+        assertEquals(dec28, viewModel.pendingRoutine.value)
+        val accepted = viewModel.onSaveAsRoutineConfirmed("  Push day  ")
+
+        assertTrue(accepted)
+        assertEquals(listOf(4L to "Push day"), routines.savedFromWorkout)
+        assertNull(viewModel.pendingRoutine.value)
+        assertEquals(HistoryMessage.SavedAsRoutine, viewModel.message.value)
+    }
+
+    @Test
+    fun `save as routine with a blank name saves nothing and keeps the dialog open`() = runTest {
+        collectState()
+
+        viewModel.onSaveAsRoutineRequested(dec28)
+        val accepted = viewModel.onSaveAsRoutineConfirmed("   ")
+
+        assertFalse(accepted)
+        assertTrue(routines.savedFromWorkout.isEmpty())
+        assertEquals(dec28, viewModel.pendingRoutine.value)
+    }
+
+    @Test
+    fun `the workout time setting drives whether history shows durations`() = runTest {
+        collectState()
+        assertFalse(content().showDuration)
+
+        settings.showTime.value = true
+
+        assertTrue(content().showDuration)
     }
 }

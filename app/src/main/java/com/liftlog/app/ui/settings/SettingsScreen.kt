@@ -100,6 +100,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onThemeModeSelected = viewModel::onThemeModeSelected,
         onDynamicColorChanged = viewModel::onDynamicColorChanged,
         onWeightUnitSelected = viewModel::onWeightUnitSelected,
+        onShowWorkoutTimeChanged = viewModel::onShowWorkoutTimeChanged,
         onRestTimerEnabledChanged = viewModel::onRestTimerEnabledChanged,
         onRestSecondsStep = viewModel::onRestSecondsStep,
     )
@@ -115,6 +116,7 @@ private fun SettingsContent(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onWeightUnitSelected: (WeightUnit) -> Unit,
+    onShowWorkoutTimeChanged: (Boolean) -> Unit,
     onRestTimerEnabledChanged: (Boolean) -> Unit,
     onRestSecondsStep: (Int) -> Unit,
 ) {
@@ -153,6 +155,13 @@ private fun SettingsContent(
                         selected = uiState.weightUnit,
                         labelRes = WeightUnit::longLabelRes,
                         onSelected = onWeightUnitSelected,
+                    )
+                    SectionTitle(R.string.settings_section_workout)
+                    SwitchRow(
+                        titleRes = R.string.settings_workout_time_title,
+                        summaryRes = R.string.settings_workout_time_summary,
+                        checked = uiState.showWorkoutTime,
+                        onCheckedChange = onShowWorkoutTimeChanged,
                     )
                     SectionTitle(R.string.settings_section_rest)
                     SwitchRow(

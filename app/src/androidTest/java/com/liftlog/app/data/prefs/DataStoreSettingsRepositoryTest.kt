@@ -76,6 +76,17 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun workoutTimeIsOffByDefaultAndIsSavedAndReadBack() = runTest {
+        assertFalse(repository.showWorkoutTime.first())
+
+        repository.setShowWorkoutTime(true)
+        assertTrue(repository.showWorkoutTime.first())
+
+        repository.setShowWorkoutTime(false)
+        assertFalse(repository.showWorkoutTime.first())
+    }
+
+    @Test
     fun restSecondsAreKeptWithinTheAllowedRange() = runTest {
         repository.setRestSeconds(1)
         assertEquals(RestTimerRules.MIN_SECONDS, repository.restTimer.first().seconds)

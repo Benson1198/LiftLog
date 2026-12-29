@@ -17,6 +17,14 @@ interface SettingsRepository {
     /** Rest timer on/off (on by default) and its default length (90 seconds by default). */
     val restTimer: Flow<RestTimerSettings>
 
+    /**
+     * Whether the workout time is shown: the running clock on the workout screen and the
+     * duration on History cards. Off by default.
+     */
+    val showWorkoutTime: Flow<Boolean>
+
+    suspend fun setShowWorkoutTime(show: Boolean)
+
     suspend fun setRestTimerEnabled(enabled: Boolean)
 
     /** Saves the default rest time, limited to the allowed range. */

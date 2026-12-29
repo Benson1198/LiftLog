@@ -68,6 +68,12 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override suspend fun deleteWorkout(id: Long) = workoutDao.deleteWorkout(id)
 
+    override suspend fun copyWorkout(sourceId: Long, date: LocalDate): Long? {
+        // Started and ended at the same moment: the copy was never "timed", so it has no duration.
+        val now = clock.nowMillis()
+        return workoutDao.copyWorkout(sourceId, date, startedAt = now, endedAt = now)
+    }
+
     override suspend fun addExercise(workoutId: Long, exerciseId: Long): Long =
         workoutDao.addExerciseAtEnd(workoutId, exerciseId)
 

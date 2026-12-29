@@ -7,6 +7,14 @@ import java.time.YearMonth
 
 enum class HistoryMode { CALENDAR, LIST }
 
+/** One-off result of a menu action, shown once as a snackbar. */
+sealed interface HistoryMessage {
+    /** A workout was copied to [date]. */
+    data class Copied(val date: LocalDate) : HistoryMessage
+
+    data object SavedAsRoutine : HistoryMessage
+}
+
 /** Workouts of one calendar month, for the list view's section headers. */
 data class HistoryMonthSection(
     val month: YearMonth,
@@ -27,6 +35,8 @@ sealed interface HistoryUiState {
         val month: YearMonth,
         val selectedDate: LocalDate?,
         val today: LocalDate,
+        /** The "Workout time" setting: whether cards show how long a workout took. */
+        val showDuration: Boolean = false,
     ) : HistoryUiState {
         val isEmpty: Boolean get() = workouts.isEmpty()
 

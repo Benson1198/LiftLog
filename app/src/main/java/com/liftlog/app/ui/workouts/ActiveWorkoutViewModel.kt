@@ -57,11 +57,17 @@ class ActiveWorkoutViewModel @Inject constructor(
         workout,
         settings.weightUnit,
         records,
-    ) { workout, unit, records ->
+        settings.showWorkoutTime,
+    ) { workout, unit, records, showTime ->
         if (workout == null) {
             ActiveWorkoutUiState.NotFound
         } else {
-            ActiveWorkoutUiState.Content(workout = workout, unit = unit, records = records)
+            ActiveWorkoutUiState.Content(
+                workout = workout,
+                unit = unit,
+                records = records,
+                showWorkoutTime = showTime,
+            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -70,12 +76,15 @@ class ActiveWorkoutViewModel @Inject constructor(
     )
 
     /**
-     * Time since the workout started, ticking every second while it is in progress.
+     * Time since the workout started, ticking every second while it is in progress. Stays 0 (and
+     * does not tick) while the "Workout time" setting is off.
      * Kept apart from [uiState] so the clock does not redraw the whole screen each second.
      */
-    val elapsedMillis: StateFlow<Long> = workout
-        .filterNotNull()
-        .flatMapLatest { w -> elapsedFlow(w) }
+    val elapsedMillis: StateFlow<Long> = settings.showWorkoutTime
+        .flatMapLatest { show ->
+            // With the clock switched off nothing ticks at all.
+            if (show) workout.filterNotNull().flatMapLatest { w -> elapsedFlow(w) } else flowOf(0L)
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

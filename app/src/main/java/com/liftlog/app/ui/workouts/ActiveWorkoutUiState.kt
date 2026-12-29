@@ -15,5 +15,7 @@ sealed interface ActiveWorkoutUiState {
         val unit: WeightUnit,
         /** Personal records set by this workout's sets, grouped by set id. */
         val records: Map<Long, List<PersonalRecord>> = emptyMap(),
+        /** The "Workout time" setting: whether the running clock is shown on the header card. */
+        val showWorkoutTime: Boolean = false,
     ) : ActiveWorkoutUiState
 }

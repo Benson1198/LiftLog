@@ -33,13 +33,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * Top card of the workout screen: state label, name, elapsed time and date.
+ * Top card of the workout screen: state label, name, elapsed time (only when [showTime]) and date.
  * [elapsedMillis] is a [State] so only this card redraws each second.
  */
 @Composable
 fun WorkoutHeaderCard(
     workout: Workout,
     today: LocalDate,
+    showTime: Boolean,
     elapsedMillis: State<Long>,
     onRenameClick: () -> Unit,
     onDateClick: () -> Unit,
@@ -75,14 +76,16 @@ fun WorkoutHeaderCard(
                         )
                     }
                 }
-                val elapsedText = formatElapsed(elapsedMillis.value)
-                val elapsedDescription = stringResource(R.string.workout_elapsed_cd, elapsedText)
-                Text(
-                    text = elapsedText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { contentDescription = elapsedDescription },
-                )
+                if (showTime) {
+                    val elapsedText = formatElapsed(elapsedMillis.value)
+                    val elapsedDescription = stringResource(R.string.workout_elapsed_cd, elapsedText)
+                    Text(
+                        text = elapsedText,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { contentDescription = elapsedDescription },
+                    )
+                }
             }
             AssistChip(
                 onClick = onDateClick,

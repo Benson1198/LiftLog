@@ -106,6 +106,9 @@
     <string name="history_select_a_day">Select a day</string>
     <string name="history_no_workouts_on_day">No workouts on this day.</string>
     <string name="history_open">Open</string>
+    <string name="history_copy_workout">Copy workout</string>
+    <string name="history_copy_to_title">Copy to which day?</string>
+    <string name="history_copied">Copied to %1$s</string>
     <string name="history_card_more">More options for %1$s</string>
     <string name="value_with_unit">%1$s %2$s</string>
     <string name="history_duration_minutes">%1$d min</string>
@@ -194,6 +197,9 @@
     <string name="rest_dismiss">Dismiss</string>
     <string name="rest_over">Rest over</string>
     <string name="rest_ring_cd">Rest time left %1$s</string>
+    <string name="settings_section_workout">Workout</string>
+    <string name="settings_workout_time_title">Workout time</string>
+    <string name="settings_workout_time_summary">Show a running clock while you train and how long each workout took in History.</string>
     <string name="settings_section_rest">Rest timer</string>
     <string name="settings_rest_enabled_title">Rest timer</string>
     <string name="settings_rest_enabled_summary">Start a countdown when you tick a set, and vibrate when it ends.</string>

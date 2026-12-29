@@ -36,14 +36,20 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToLong
 
-/** One finished workout. Tap to open it; the menu offers Open and Delete. */
+/**
+ * One finished workout. Tap to open it; the three-dots menu offers Open, Copy workout (to another
+ * date), Save as routine and Delete. The duration is shown only when [showDuration] is on.
+ */
 @Composable
 fun WorkoutSummaryCard(
     modifier: Modifier = Modifier,
     summary: WorkoutSummary,
     unit: WeightUnit,
     showDate: Boolean,
+    showDuration: Boolean,
     onOpen: () -> Unit,
+    onCopy: () -> Unit,
+    onSaveAsRoutine: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val name = summary.name ?: stringResource(R.string.workout_default_name)
@@ -71,12 +77,19 @@ fun WorkoutSummaryCard(
                     )
                 }
                 Text(
-                    text = summaryLine(summary, unit),
+                    text = summaryLine(summary, unit, showDuration),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            SummaryMenu(name = name, onOpen = onOpen, onDelete = onDelete)
+            SummaryMenu(
+                name = name,
+                canSaveAsRoutine = summary.exerciseCount > 0,
+                onOpen = onOpen,
+                onCopy = onCopy,
+                onSaveAsRoutine = onSaveAsRoutine,
+                onDelete = onDelete,
+            )
         }
     }
 }
@@ -84,7 +97,10 @@ fun WorkoutSummaryCard(
 @Composable
 private fun SummaryMenu(
     name: String,
+    canSaveAsRoutine: Boolean,
     onOpen: () -> Unit,
+    onCopy: () -> Unit,
+    onSaveAsRoutine: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -104,6 +120,21 @@ private fun SummaryMenu(
                 },
             )
             DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.history_copy_workout)) },
+                onClick = {
+                    expanded = false
+                    onCopy()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.workout_save_as_routine)) },
+                enabled = canSaveAsRoutine,
+                onClick = {
+                    expanded = false
+                    onSaveAsRoutine()
+                },
+            )
+            DropdownMenuItem(
                 text = { Text(text = stringResource(R.string.workout_delete), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     expanded = false
@@ -114,9 +145,9 @@ private fun SummaryMenu(
     }
 }
 
-/** "5 exercises · 12 sets · 4,250 kg · 52 min". Volume and duration are left out when zero. */
+/** "5 exercises · 12 sets · 4,250 kg · 52 min". Volume is left out when zero; duration when zero or switched off. */
 @Composable
-private fun summaryLine(summary: WorkoutSummary, unit: WeightUnit): String {
+private fun summaryLine(summary: WorkoutSummary, unit: WeightUnit, showDuration: Boolean): String {
     val parts = mutableListOf(
         pluralStringResource(R.plurals.workouts_active_summary_exercises, summary.exerciseCount, summary.exerciseCount),
         pluralStringResource(R.plurals.workouts_active_summary_sets, summary.setCount, summary.setCount),
@@ -129,7 +160,7 @@ private fun summaryLine(summary: WorkoutSummary, unit: WeightUnit): String {
             stringResource(unit.shortLabelRes()),
         )
     }
-    val minutes = durationMinutes(summary.durationMillis)
+    val minutes = if (showDuration) durationMinutes(summary.durationMillis) else 0L
     if (minutes > 0) {
         parts += if (minutes >= MINUTES_PER_HOUR) {
             stringResource(R.string.history_duration_hours_minutes, minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)

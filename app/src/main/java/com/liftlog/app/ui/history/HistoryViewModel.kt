@@ -3,7 +3,9 @@ package com.liftlog.app.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liftlog.app.data.repository.Clock
+import com.liftlog.app.domain.model.RoutineRules
 import com.liftlog.app.domain.model.WorkoutSummary
+import com.liftlog.app.domain.repository.RoutineRepository
 import com.liftlog.app.domain.repository.SettingsRepository
 import com.liftlog.app.domain.repository.WorkoutRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val workouts: WorkoutRepository,
+    private val routines: RoutineRepository,
     settings: SettingsRepository,
     private val clock: Clock,
 ) : ViewModel() {
@@ -30,13 +33,15 @@ class HistoryViewModel @Inject constructor(
     private val month = MutableStateFlow(YearMonth.from(clock.today()))
     private val selectedDate = MutableStateFlow<LocalDate?>(clock.today())
 
+    private val display = combine(settings.weightUnit, settings.showWorkoutTime) { unit, showTime -> unit to showTime }
+
     val uiState: StateFlow<HistoryUiState> = combine(
         workouts.observeWorkoutSummaries(),
-        settings.weightUnit,
+        display,
         mode,
         month,
         selectedDate,
-    ) { summaries, unit, mode, month, selected ->
+    ) { summaries, (unit, showTime), mode, month, selected ->
         HistoryUiState.Content(
             mode = mode,
             unit = unit,
@@ -44,6 +49,7 @@ class HistoryViewModel @Inject constructor(
             month = month,
             selectedDate = selected,
             today = clock.today(),
+            showDuration = showTime,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -55,6 +61,21 @@ class HistoryViewModel @Inject constructor(
 
     /** The workout the user asked to delete and has not confirmed yet. */
     val pendingDelete: StateFlow<WorkoutSummary?> = _pendingDelete.asStateFlow()
+
+    private val _pendingCopy = MutableStateFlow<WorkoutSummary?>(null)
+
+    /** The workout whose "copy to a date" picker is open. */
+    val pendingCopy: StateFlow<WorkoutSummary?> = _pendingCopy.asStateFlow()
+
+    private val _pendingRoutine = MutableStateFlow<WorkoutSummary?>(null)
+
+    /** The workout whose "save as routine" name dialog is open. */
+    val pendingRoutine: StateFlow<WorkoutSummary?> = _pendingRoutine.asStateFlow()
+
+    private val _message = MutableStateFlow<HistoryMessage?>(null)
+
+    /** Result of the last copy / save-as-routine, until [onMessageShown]. */
+    val message: StateFlow<HistoryMessage?> = _message.asStateFlow()
 
     fun onModeSelected(newMode: HistoryMode) {
         mode.value = newMode
@@ -87,6 +108,63 @@ class HistoryViewModel @Inject constructor(
         val target = _pendingDelete.value ?: return
         _pendingDelete.value = null
         viewModelScope.launch { workouts.deleteWorkout(target.id) }
+    }
+
+    // --- Copy to another date -----------------------------------------------------------------
+
+    fun onCopyRequested(workout: WorkoutSummary) {
+        _pendingCopy.value = workout
+    }
+
+    fun onCopyDismissed() {
+        _pendingCopy.value = null
+    }
+
+    /**
+     * Copies the workout whose picker is open to [date] and closes the picker. The calendar then
+     * jumps to that day so the copy is right there. Only the first call after the picker opened counts.
+     */
+    fun onCopyToDate(date: LocalDate) {
+        val source = _pendingCopy.value ?: return
+        _pendingCopy.value = null
+        viewModelScope.launch {
+            if (workouts.copyWorkout(source.id, date) != null) {
+                month.value = YearMonth.from(date)
+                selectedDate.value = date
+                _message.value = HistoryMessage.Copied(date)
+            }
+        }
+    }
+
+    // --- Save as routine ----------------------------------------------------------------------
+
+    fun onSaveAsRoutineRequested(workout: WorkoutSummary) {
+        _pendingRoutine.value = workout
+    }
+
+    fun onSaveAsRoutineDismissed() {
+        _pendingRoutine.value = null
+    }
+
+    /**
+     * Saves the exercises of the workout whose dialog is open (working-set counts become target
+     * sets) as a routine called [name]. A blank name saves nothing, keeps the dialog open and returns false.
+     */
+    fun onSaveAsRoutineConfirmed(name: String): Boolean {
+        val source = _pendingRoutine.value ?: return true
+        val trimmed = name.trim().take(RoutineRules.MAX_NAME_LENGTH)
+        if (trimmed.isEmpty()) return false
+        _pendingRoutine.value = null
+        viewModelScope.launch {
+            if (routines.createRoutineFromWorkout(source.id, trimmed) != null) {
+                _message.value = HistoryMessage.SavedAsRoutine
+            }
+        }
+        return true
+    }
+
+    fun onMessageShown() {
+        _message.value = null
     }
 
     /** Moves the calendar; the day selection is cleared unless the new month is the current one. */
