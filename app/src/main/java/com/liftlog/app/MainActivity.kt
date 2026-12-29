@@ -14,6 +14,7 @@ import com.liftlog.app.ui.LiftLogApp
 import com.liftlog.app.ui.MainViewModel
 import com.liftlog.app.ui.theme.LiftLogTheme
 import com.liftlog.app.ui.theme.isDark
+import com.liftlog.app.ui.welcome.WelcomeScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -23,9 +24,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
             val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
 
             // Wait for the stored preferences so the first frame uses the right theme.
-            appearance?.let { settings ->
+            val settings = appearance
+            val onboarded = onboardingDone
+            if (settings != null && onboarded != null) {
                 val darkTheme = settings.themeMode.isDark()
 
                 // Keep system bar icon colors in step with the in-app theme, which may
@@ -38,8 +42,8 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
 
-                LiftLogTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
-                    LiftLogApp()
+                LiftLogTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor, trueBlack = settings.trueBlack) {
+                    if (onboarded) LiftLogApp() else WelcomeScreen()
                 }
             }
         }

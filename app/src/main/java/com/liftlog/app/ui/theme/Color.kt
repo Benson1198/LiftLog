@@ -98,6 +98,10 @@ internal val DarkExtendedColors = LiftLogExtendedColors(
     warmupContainer = Color(0xFF2E2415),
     personalRecord = Color(0xFFF0A81C),
     personalRecordContainer = Color(0xFF2E2415),
+    groupAccents = listOf(
+        Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFFFFB74D), Color(0xFF81C784), Color(0xFFBA68C8),
+        Color(0xFF4DB6AC), Color(0xFFF06292), Color(0xFFDCE775), Color(0xFF4DD0E1), Color(0xFFA1887F),
+    ),
 )
 
 internal val LightExtendedColors = LiftLogExtendedColors(
@@ -107,4 +111,8 @@ internal val LightExtendedColors = LiftLogExtendedColors(
     warmupContainer = Color(0xFFFFEBCC),
     personalRecord = Color(0xFF8A5A00),
     personalRecordContainer = Color(0xFFFFEBCC),
+    groupAccents = listOf(
+        Color(0xFFC62828), Color(0xFF1565C0), Color(0xFFE65100), Color(0xFF2E7D32), Color(0xFF6A1B9A),
+        Color(0xFF00796B), Color(0xFFAD1457), Color(0xFF827717), Color(0xFF00838F), Color(0xFF6D4C41),
+    ),
 )

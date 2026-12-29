@@ -22,6 +22,8 @@ data class LiftLogExtendedColors(
     val warmupContainer: Color,
     val personalRecord: Color,
     val personalRecordContainer: Color,
+    /** Accent colors that tell muscle groups apart; see `MuscleGroup.accentColor`. */
+    val groupAccents: List<Color>,
 )
 
 internal val LocalExtendedColors = staticCompositionLocalOf { DarkExtendedColors }

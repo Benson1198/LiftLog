@@ -30,6 +30,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -55,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liftlog.app.R
 import com.liftlog.app.domain.calc.NumberText
+import com.liftlog.app.domain.calc.Pace
 import com.liftlog.app.domain.calc.UnitConverter
 import com.liftlog.app.domain.model.PersonalRecord
 import com.liftlog.app.domain.model.PersonalRecordType
@@ -266,6 +275,19 @@ fun SetRow(
                 onDelete = { actions.onDelete(set.id) },
             )
         }
+        if (tracking == TrackingType.CARDIO) {
+            Pace.secondsPerKm(set.durationSeconds, set.distanceMeters)?.let { secondsPerKm ->
+                Text(
+                    text = stringResource(
+                        R.string.set_pace,
+                        stringResource(R.string.pace_value, Pace.format(Pace.perUnit(secondsPerKm, unit)), stringResource(unit.distanceLabelRes())),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = CellSize + ColumnGap, top = 2.dp),
+                )
+            }
+        }
         if (records.isNotEmpty()) {
             RecordBadge(records = records, number = number, unit = unit, isFinished = isFinished)
         }
@@ -444,24 +466,52 @@ private fun DoneButton(
     onToggle: () -> Unit,
 ) {
     val success = MaterialTheme.extendedColors.success
+    val outline = MaterialTheme.colorScheme.outline
     val description = if (completed) {
         stringResource(R.string.set_mark_not_done_cd, number)
     } else {
         stringResource(R.string.set_mark_done_cd, number)
     }
+    val haptics = LocalHapticFeedback.current
+    // The colors fade between the two states; the unfilled fill is the same green fully transparent so no grey shows mid-fade.
+    val fill by animateColorAsState(if (completed) success else success.copy(alpha = 0f), tween(DONE_FADE_MILLIS), label = "doneFill")
+    val border by animateColorAsState(if (completed) success else outline, tween(DONE_FADE_MILLIS), label = "doneBorder")
+    val tick by animateColorAsState(
+        if (completed) MaterialTheme.extendedColors.onSuccess else outline,
+        tween(DONE_FADE_MILLIS),
+        label = "doneTick",
+    )
+    // A small bounce when a set is ticked; nothing on first display or when un-ticking.
+    val scale = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(completed) {
+        if (!shown) {
+            shown = true
+            return@LaunchedEffect
+        }
+        if (completed) {
+            scale.snapTo(DONE_BOUNCE_START)
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
     Box(
         modifier = Modifier
             .size(CellSize)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
             .clip(CircleShape)
-            .background(if (completed) success else Color.Transparent)
-            .border(
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (completed) success else MaterialTheme.colorScheme.outline,
-                ),
-                shape = CircleShape,
+            .background(fill)
+            .border(border = BorderStroke(width = 1.dp, color = border), shape = CircleShape)
+            .toggleable(
+                value = completed,
+                role = Role.Checkbox,
+                onValueChange = { nowDone ->
+                    haptics.performHapticFeedback(if (nowDone) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    onToggle()
+                },
             )
-            .toggleable(value = completed, role = Role.Checkbox, onValueChange = { onToggle() })
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -469,10 +519,13 @@ private fun DoneButton(
             imageVector = Icons.Filled.Check,
             // The button carries the description above.
             contentDescription = null,
-            tint = if (completed) MaterialTheme.extendedColors.onSuccess else MaterialTheme.colorScheme.outline,
+            tint = tick,
         )
     }
 }
+
+private const val DONE_FADE_MILLIS = 160
+private const val DONE_BOUNCE_START = 0.82f
 
 @Composable
 private fun SetMenu(

@@ -20,12 +20,21 @@ class MainViewModel @Inject constructor(
     val appearance: StateFlow<AppearanceSettings?> = combine(
         settings.themeMode,
         settings.dynamicColor,
+        settings.trueBlack,
         ::AppearanceSettings,
     ).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = null,
     )
+
+    /** Null until read; false shows the first-run welcome screen. */
+    val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null,
+        )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

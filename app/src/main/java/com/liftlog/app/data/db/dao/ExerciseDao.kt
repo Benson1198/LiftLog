@@ -35,17 +35,17 @@ interface ExerciseDao {
         equipment: Equipment?,
     ): Flow<List<ExerciseEntity>>
 
-    /** The exercises used in a workout most recently, newest first (at most [limit]). */
+    /** The exercises used in a workout most recently (by workout date, then start time), newest first (at most [limit]). */
     @Query(
         """
         SELECT e.* FROM exercise e
         INNER JOIN (
-            SELECT we.exerciseId AS exerciseId, MAX(w.startedAt) AS lastUsed
+            SELECT we.exerciseId AS exerciseId, MAX(w.date) AS lastDate, MAX(w.startedAt) AS lastUsed
             FROM workout_exercise we
             INNER JOIN workout w ON w.id = we.workoutId
             GROUP BY we.exerciseId
         ) used ON used.exerciseId = e.id
-        ORDER BY used.lastUsed DESC, e.name COLLATE NOCASE
+        ORDER BY used.lastDate DESC, used.lastUsed DESC, e.name COLLATE NOCASE
         LIMIT :limit
         """,
     )

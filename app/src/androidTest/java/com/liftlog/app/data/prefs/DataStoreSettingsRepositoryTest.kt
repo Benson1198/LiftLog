@@ -55,6 +55,18 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun trueBlackAndOnboardingAreOffByDefaultAndSavedAndReadBack() = runTest {
+        assertFalse(repository.trueBlack.first())
+        assertFalse(repository.onboardingDone.first())
+
+        repository.setTrueBlack(true)
+        repository.setOnboardingDone()
+
+        assertTrue(repository.trueBlack.first())
+        assertTrue(repository.onboardingDone.first())
+    }
+
+    @Test
     fun weightUnitDefaultsToKilogramsAndIsSavedAndReadBack() = runTest {
         assertEquals(WeightUnit.KG, repository.weightUnit.first())
 

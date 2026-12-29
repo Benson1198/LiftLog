@@ -376,4 +376,11 @@
     <string name="chart_skips">Best skips per day</string>
     <string name="chart_title_with_unit">%1$s (%2$s)</string>
     <string name="chart_need_more">Log this exercise on two different days to see your trend.</string>
+    <string name="set_pace">Pace %1$s</string>
+    <string name="settings_true_black_title">True black dark theme</string>
+    <string name="settings_true_black_summary">Pure black background for OLED screens. Applies to the dark theme.</string>
+    <string name="welcome_title">Welcome to LiftLog</string>
+    <string name="welcome_body">Log your workouts, watch your lifts climb and keep every number on this phone.</string>
+    <string name="welcome_change_later">You can change these any time in Settings.</string>
+    <string name="welcome_get_started">Get started</string>
 </resources>

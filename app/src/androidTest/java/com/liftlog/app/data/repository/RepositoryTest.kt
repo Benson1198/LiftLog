@@ -431,6 +431,77 @@ class RepositoryTest {
     }
 
     @Test
+    fun recentExercisesAreTheOnesUsedInWorkoutsNewestFirst() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val squat = exercises.createCustomExercise("Squat", MuscleGroup.QUADS, Equipment.BARBELL)
+        val row = exercises.createCustomExercise("Row", MuscleGroup.BACK, Equipment.BARBELL)
+        assertTrue("Nothing used yet", exercises.observeRecentExercises(8).first().isEmpty())
+
+        val older = workouts.startWorkout(today.minusDays(3))
+        workouts.addExercise(older, bench)
+        workouts.addExercise(older, squat)
+        workouts.finishWorkout(older)
+        val newer = workouts.startWorkout(today.minusDays(1))
+        workouts.addExercise(newer, squat)
+        workouts.addExercise(newer, row)
+
+        val recent = exercises.observeRecentExercises(8).first().map { it.name }
+
+        assertEquals("Each exercise once, the most recently used first", setOf("Squat", "Row"), recent.take(2).toSet())
+        assertEquals(listOf("Squat", "Row", "Bench").size, recent.size)
+        assertEquals("Bench", recent.last())
+        assertEquals("The limit is respected", 1, exercises.observeRecentExercises(1).first().size)
+    }
+
+    @Test
+    fun repeatingAWorkoutCopiesItsSetsUntickedAndKeepsOnlyOneActiveWorkout() = runTest {
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val past = workouts.startWorkout(today.minusDays(2), "Push day")
+        val entry = workouts.addExercise(past, bench)
+        workouts.setSetCompleted(workouts.addSet(entry, 80.0, 8, note = "felt good"), true)
+        workouts.setSetCompleted(workouts.addSet(entry, 82.5, 6), true)
+        workouts.finishWorkout(past)
+
+        val started = workouts.startWorkoutFromPrevious(past, today)!!
+
+        val workout = workouts.observeWorkout(started).first()!!
+        assertFalse("The repeat is a workout in progress", workout.isFinished)
+        assertEquals("Push day", workout.name)
+        assertEquals(today, workout.date)
+        val sets = workout.exercises.single().sets
+        assertEquals(listOf(80.0 to 8, 82.5 to 6), sets.map { it.weightKg to it.reps })
+        assertTrue("Nothing is ticked", sets.all { it.completedAt == null })
+        assertNull("Notes are not carried over", sets.first().note)
+        assertEquals("A second tap reports the workout already in progress", started, workouts.startWorkoutFromPrevious(past, today))
+    }
+
+    @Test
+    fun anExercisesHistoryListsTickedWorkingSetsPerWorkoutNewestFirst() = runTest {
+        val progress = ProgressRepositoryImpl(db.progressDao())
+        val bench = exercises.createCustomExercise("Bench", MuscleGroup.CHEST, Equipment.BARBELL)
+        val other = exercises.createCustomExercise("Row", MuscleGroup.BACK, Equipment.BARBELL)
+        assertTrue(progress.observeExerciseHistory(bench).first().isEmpty())
+
+        val first = workouts.startWorkout(today.minusDays(7))
+        val firstEntry = workouts.addExercise(first, bench)
+        workouts.setSetCompleted(workouts.addSet(firstEntry, 70.0, 10), true)
+        workouts.setSetCompleted(workouts.addSet(firstEntry, 75.0, 8), true)
+        workouts.addSet(firstEntry, 80.0, 5) // not ticked
+        workouts.setSetCompleted(workouts.addSet(firstEntry, 40.0, 12, isWarmup = true), true)
+        workouts.finishWorkout(first)
+        val second = workouts.startWorkout(today)
+        workouts.setSetCompleted(workouts.addSet(workouts.addExercise(second, bench), 85.0, 5), true)
+        workouts.setSetCompleted(workouts.addSet(workouts.addExercise(second, other), 60.0, 10), true)
+
+        val history = progress.observeExerciseHistory(bench).first()
+
+        assertEquals(listOf(today, today.minusDays(7)), history.map { it.date })
+        assertEquals(listOf(85.0 to 5), history[0].sets.map { it.weightKg to it.reps })
+        assertEquals(listOf(70.0 to 10, 75.0 to 8), history[1].sets.map { it.weightKg to it.reps })
+        assertEquals("Positions count up within a session", listOf(0, 1), history[1].sets.map { it.position })
+    }
+
+    @Test
     fun anExerciseKeepsItsTrackingTypeWhenEdited() = runTest {
         val id = exercises.createCustomExercise("Double Unders", MuscleGroup.CARDIO, Equipment.OTHER, TrackingType.TIME_SKIPS)
         assertEquals(TrackingType.TIME_SKIPS, exercises.getExercise(id)!!.tracking)

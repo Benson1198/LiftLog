@@ -2,11 +2,13 @@ package com.liftlog.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.liftlog.app.domain.model.ThemeMode
 
@@ -25,9 +27,10 @@ fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_COD
 fun LiftLogTheme(
     darkTheme: Boolean,
     dynamicColor: Boolean,
+    trueBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
+    val baseScheme = when {
         dynamicColor && supportsDynamicColor() -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -35,6 +38,7 @@ fun LiftLogTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    val colorScheme = if (darkTheme && trueBlack) baseScheme.toTrueBlack() else baseScheme
 
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
 
@@ -47,3 +51,18 @@ fun LiftLogTheme(
         )
     }
 }
+
+/**
+ * The dark scheme with a pure black background. Cards stay a hair lighter than the background so they
+ * remain visible next to their outlines.
+ */
+private fun ColorScheme.toTrueBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF080808),
+    surfaceContainer = Color(0xFF111111),
+    surfaceContainerHigh = Color(0xFF1B1B1B),
+    surfaceContainerHighest = Color(0xFF252525),
+)

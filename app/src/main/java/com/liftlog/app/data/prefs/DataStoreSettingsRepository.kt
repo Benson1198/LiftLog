@@ -78,12 +78,31 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_DYNAMIC_COLOR] = enabled }
     }
 
+    override val trueBlack: Flow<Boolean> = preferences
+        .map { prefs -> prefs[KEY_TRUE_BLACK] ?: DEFAULT_TRUE_BLACK }
+        .distinctUntilChanged()
+
+    override val onboardingDone: Flow<Boolean> = preferences
+        .map { prefs -> prefs[KEY_ONBOARDING_DONE] ?: false }
+        .distinctUntilChanged()
+
+    override suspend fun setTrueBlack(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_TRUE_BLACK] = enabled }
+    }
+
+    override suspend fun setOnboardingDone() {
+        dataStore.edit { prefs -> prefs[KEY_ONBOARDING_DONE] = true }
+    }
+
     companion object {
         const val DEFAULT_DYNAMIC_COLOR = false
+        const val DEFAULT_TRUE_BLACK = false
         const val DEFAULT_SHOW_WORKOUT_TIME = false
         private val KEY_SHOW_WORKOUT_TIME = booleanPreferencesKey("show_workout_time")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val KEY_TRUE_BLACK = booleanPreferencesKey("true_black")
+        private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         private val KEY_REST_ENABLED = booleanPreferencesKey("rest_timer_enabled")
         private val KEY_REST_SECONDS = intPreferencesKey("rest_timer_seconds")

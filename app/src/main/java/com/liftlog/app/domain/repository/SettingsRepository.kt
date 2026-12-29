@@ -32,6 +32,16 @@ interface SettingsRepository {
 
     suspend fun setThemeMode(mode: ThemeMode)
 
+    /** Pure black dark theme for OLED screens. Off by default; only matters in dark mode. */
+    val trueBlack: Flow<Boolean>
+
+    /** False until the user has finished the first-run welcome screen. */
+    val onboardingDone: Flow<Boolean>
+
+    suspend fun setTrueBlack(enabled: Boolean)
+
+    suspend fun setOnboardingDone()
+
     suspend fun setDynamicColor(enabled: Boolean)
 
     suspend fun setWeightUnit(unit: WeightUnit)

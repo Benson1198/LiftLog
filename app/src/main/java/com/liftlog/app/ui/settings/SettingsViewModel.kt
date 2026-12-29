@@ -32,15 +32,16 @@ class SettingsViewModel @Inject constructor(
     private val _backup = MutableStateFlow(BackupUiState())
     val backup: StateFlow<BackupUiState> = _backup.asStateFlow()
 
+    private val appearance = combine(settings.themeMode, settings.dynamicColor, settings.trueBlack, ::AppearanceSettings)
+
     val uiState: StateFlow<SettingsUiState> = combine(
-        settings.themeMode,
-        settings.dynamicColor,
+        appearance,
         settings.weightUnit,
         settings.restTimer,
         settings.showWorkoutTime,
-    ) { themeMode, dynamicColor, weightUnit, restTimer, showWorkoutTime ->
+    ) { appearance, weightUnit, restTimer, showWorkoutTime ->
         SettingsUiState.Content(
-            appearance = AppearanceSettings(themeMode, dynamicColor),
+            appearance = appearance,
             weightUnit = weightUnit,
             restTimer = restTimer,
             showWorkoutTime = showWorkoutTime,
@@ -57,6 +58,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onDynamicColorChanged(enabled: Boolean) {
         viewModelScope.launch { settings.setDynamicColor(enabled) }
+    }
+
+    fun onTrueBlackChanged(enabled: Boolean) {
+        viewModelScope.launch { settings.setTrueBlack(enabled) }
     }
 
     fun onWeightUnitSelected(unit: WeightUnit) {

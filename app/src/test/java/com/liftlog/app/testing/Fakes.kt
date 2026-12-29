@@ -47,6 +47,20 @@ class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : Settings
     override val dynamicColor: Flow<Boolean> = dynamic
     override val weightUnit: Flow<WeightUnit> = unit
 
+    val black = MutableStateFlow(false)
+    override val trueBlack: Flow<Boolean> = black
+
+    val onboarded = MutableStateFlow(true)
+    override val onboardingDone: Flow<Boolean> = onboarded
+
+    override suspend fun setTrueBlack(enabled: Boolean) {
+        black.value = enabled
+    }
+
+    override suspend fun setOnboardingDone() {
+        onboarded.value = true
+    }
+
     val rest = MutableStateFlow(RestTimerSettings())
     override val restTimer: Flow<RestTimerSettings> = rest
 

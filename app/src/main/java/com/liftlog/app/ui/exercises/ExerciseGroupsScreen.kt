@@ -181,6 +181,7 @@ private fun GroupRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
+        MuscleGroupBadge(group = summary.group)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = summary.group.label(),

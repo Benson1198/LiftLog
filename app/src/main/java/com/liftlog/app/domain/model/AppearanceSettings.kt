@@ -4,4 +4,6 @@ package com.liftlog.app.domain.model
 data class AppearanceSettings(
     val themeMode: ThemeMode,
     val dynamicColor: Boolean,
+    /** Pure black backgrounds in the dark theme (saves power on OLED screens). */
+    val trueBlack: Boolean = false,
 )

@@ -99,6 +99,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onRestoreBackup = { confirmRestore = true },
         onThemeModeSelected = viewModel::onThemeModeSelected,
         onDynamicColorChanged = viewModel::onDynamicColorChanged,
+        onTrueBlackChanged = viewModel::onTrueBlackChanged,
         onWeightUnitSelected = viewModel::onWeightUnitSelected,
         onShowWorkoutTimeChanged = viewModel::onShowWorkoutTimeChanged,
         onRestTimerEnabledChanged = viewModel::onRestTimerEnabledChanged,
@@ -115,6 +116,7 @@ private fun SettingsContent(
     onRestoreBackup: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onTrueBlackChanged: (Boolean) -> Unit,
     onWeightUnitSelected: (WeightUnit) -> Unit,
     onShowWorkoutTimeChanged: (Boolean) -> Unit,
     onRestTimerEnabledChanged: (Boolean) -> Unit,
@@ -148,6 +150,12 @@ private fun SettingsContent(
                             onCheckedChange = onDynamicColorChanged,
                         )
                     }
+                    SwitchRow(
+                        titleRes = R.string.settings_true_black_title,
+                        summaryRes = R.string.settings_true_black_summary,
+                        checked = uiState.appearance.trueBlack,
+                        onCheckedChange = onTrueBlackChanged,
+                    )
                     SectionTitle(R.string.settings_section_units)
                     OptionGroup(
                         titleRes = R.string.settings_weight_unit_title,
@@ -218,7 +226,7 @@ private fun SectionTitle(@StringRes titleRes: Int, showDivider: Boolean = true) 
 
 /** A titled group of mutually exclusive options shown as radio buttons. */
 @Composable
-private fun <T> OptionGroup(
+internal fun <T> OptionGroup(
     @StringRes titleRes: Int,
     options: List<T>,
     selected: T,
@@ -387,7 +395,7 @@ private fun SwitchRow(
 }
 
 @StringRes
-private fun ThemeMode.labelRes(): Int = when (this) {
+internal fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
