@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +130,7 @@ private fun SettingsContent(
             when (uiState) {
                 SettingsUiState.Loading -> Unit
                 is SettingsUiState.Content -> {
-                    SectionTitle(R.string.settings_section_appearance)
+                    SectionTitle(R.string.settings_section_appearance, showDivider = false)
                     OptionGroup(
                         titleRes = R.string.settings_theme_title,
                         options = ThemeMode.entries,
@@ -192,8 +193,12 @@ private fun SettingsContent(
     }
 }
 
+/** A section heading; every section after the first gets a divider above it so the groups read apart. */
 @Composable
-private fun SectionTitle(@StringRes titleRes: Int) {
+private fun SectionTitle(@StringRes titleRes: Int, showDivider: Boolean = true) {
+    if (showDivider) {
+        HorizontalDivider(modifier = Modifier.padding(top = Spacing.Small))
+    }
     Text(
         text = stringResource(titleRes),
         style = MaterialTheme.typography.titleSmall,

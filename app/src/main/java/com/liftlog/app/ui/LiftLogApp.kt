@@ -2,6 +2,7 @@ package com.liftlog.app.ui
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -11,12 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.liftlog.app.ui.navigation.LiftLogNavHost
 import com.liftlog.app.ui.navigation.TopLevelDestination
+
+/** The bar's label size (Material's label-medium) and the smallest it may shrink to. */
+private val NavLabelMaxSize = 12.sp
+private val NavLabelMinSize = 8.sp
 
 @Composable
 fun LiftLogApp() {
@@ -54,7 +60,19 @@ fun LiftLogApp() {
                                 contentDescription = null,
                             )
                         },
-                        label = { Text(text = stringResource(destination.labelRes)) },
+                        label = {
+                            // One line, shrinking only when needed: with a large system font a long
+                            // label would otherwise break mid-word ("Workout" / "s") or be clipped.
+                            Text(
+                                text = stringResource(destination.labelRes),
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = NavLabelMinSize,
+                                    maxFontSize = NavLabelMaxSize,
+                                ),
+                            )
+                        },
                     )
                 }
             }

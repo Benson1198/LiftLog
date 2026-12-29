@@ -37,8 +37,10 @@ class FakeClock(
 
 class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : SettingsRepository {
     val unit = MutableStateFlow(initialUnit)
-    override val themeMode: Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
-    override val dynamicColor: Flow<Boolean> = MutableStateFlow(false)
+    val theme = MutableStateFlow(ThemeMode.SYSTEM)
+    val dynamic = MutableStateFlow(false)
+    override val themeMode: Flow<ThemeMode> = theme
+    override val dynamicColor: Flow<Boolean> = dynamic
     override val weightUnit: Flow<WeightUnit> = unit
 
     val rest = MutableStateFlow(RestTimerSettings())
@@ -52,9 +54,13 @@ class FakeSettingsRepository(initialUnit: WeightUnit = WeightUnit.KG) : Settings
         rest.value = rest.value.copy(seconds = RestTimerRules.clampSeconds(seconds))
     }
 
-    override suspend fun setThemeMode(mode: ThemeMode) = Unit
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        theme.value = mode
+    }
 
-    override suspend fun setDynamicColor(enabled: Boolean) = Unit
+    override suspend fun setDynamicColor(enabled: Boolean) {
+        dynamic.value = enabled
+    }
 
     override suspend fun setWeightUnit(unit: WeightUnit) {
         this.unit.value = unit
