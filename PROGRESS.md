@@ -3,8 +3,8 @@
 Read `CLAUDE.md` first (rules and tech stack), then this file. Update this file and commit after every milestone.
 
 ## Current status
-- **Phase:** Milestones 1 to 12 done. Plan approved on 2026-12-27.
-- **Next action:** Milestone 13: final. Build the debug APK (`.\gradlew.bat assembleDebug`, output `app\build\outputs\apk\debug\app-debug.apk`), report its path, and write `README.md` (setup, running, switching themes, running tests; mention the pinned-device rule for `connectedDebugAndroidTest`, the backup format and the optional notification/CSV items that were left out). Check the spec's checklist once more and run the full test suite.
+- **Phase:** Milestones 1 to 13 done. The project is complete against the spec. Plan approved on 2026-12-27.
+- **Next action:** None required. Optional later ideas (ask first): rest-timer notification, CSV export, records screen, prefill routine sets from past weights, test on an API 26-30 AVD.
 - **Verified on emulator (Pixel-style AVD, API 37):** all 5 tabs render correctly in Light and Dark, the theme override works, and it persists after a restart. Default is "System default".
 - **Not yet verified:** the fallback palette (only used on Android 11 and below). The API 37 emulator always uses dynamic color, so checking it needs an API 26-30 AVD.
 - **Emulator tips:** the AVD is named `Medium_Phone_API_37.0` (not `Medium_Phone`). First boot takes ~3 minutes and the first app launch is slow. Start it with `emulator.exe -avd Medium_Phone_API_37.0`.
@@ -37,7 +37,7 @@ Each milestone ends with `./gradlew assembleDebug` and `./gradlew test` passing,
 - [x] 10. Rest timer
 - [x] 11. Backup (Storage Access Framework)
 - [x] 12. Settings
-- [ ] 13. Final: debug APK built, path reported, README.md updated
+- [x] 13. Final: debug APK built, path reported, README.md updated
 
 ## Versions in use (checked 2026-12-27)
 - Gradle 9.9.4 (wrapper), AGP 9.5.3 (built-in Kotlin, no `kotlin-android` plugin), Kotlin 2.4.21, KSP 2.3.16
@@ -97,3 +97,5 @@ ememberModalBottomSheetState), avoid ListItem (deprecated overload), and drive t
 - 2026-12-29: M10 done. Rest timer with ring, -15/+15, Skip, "Rest over"; vibration on finish; Settings gained the Rest timer switch and the default rest time stepper. 206 JVM + 74 device tests pass (device tests on the emulator only, serial pinned). Checked on the emulator in light and dark: countdown, +15, running it out to "Rest over", Dismiss, the Settings rows, the stepper changing the next countdown (105 s gave 01:43), and the vibration pattern shows in `dumpsys vibrator_manager` for `com.liftlog.app`. Not checked: the switch turned off (covered by a ViewModel test) and the notification (not built, see Decisions).
 - 2026-12-29: M11 done. Backup and restore as one JSON file through the system file picker, with a confirmation before a restore that replaces all data, strict validation and an all-or-nothing transaction. 212 JVM + 96 device tests pass (device tests on the emulator only, serial pinned). Checked on the emulator with the real system picker: export wrote a 23 KB file and showed "Backup saved (14 workouts)"; the restore confirmation; a junk file was refused with "not a LiftLog backup" and changed nothing; a 5-workout backup replaced the 14 (History updated live); restoring the full backup brought back all 14. Not checked: dark theme of the Backup rows (same row style as the checked rest timer rows), a restore on the phone (not attached).
 - 2026-12-29: M12 done. Every setting in the spec (theme, units, default rest time, backup/restore) was already on the Settings tab, so this milestone was a review: section dividers added; ViewModel tests added for theme, dynamic color, unit, rest switch and the rest-time stepper (limits 15 to 600 s); checked in light and dark, the rest switch greying out the stepper, and a 1.5x system font. That check found a bug on every screen: the bottom-bar labels broke mid-word and Settings was clipped, fixed with single-line auto-sizing labels (unchanged at normal size). 217 JVM + 96 device tests pass (emulator only). Not done: a settings "About" row (not in the spec); the fallback palette on Android 11 and below is still unchecked (needs an API 26-30 AVD).
+
+- 2026-12-29: M13 done. Clean build, debug APK at `app\build\outputs\apk\debug\app-debug.apk` (23 MB, version 0.1.0, installs and launches on the emulator; the only permission is VIBRATE, no INTERNET). Full suite: 217 JVM + 96 device tests pass (emulator only, pinned). Wrote README.md (features, setup, running, switching themes, tests with the pinned-device warning, backup format, what was left out, known limitations).
