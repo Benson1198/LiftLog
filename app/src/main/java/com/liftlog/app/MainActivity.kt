@@ -6,12 +6,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liftlog.app.ui.LiftLogApp
 import com.liftlog.app.ui.MainViewModel
+import com.liftlog.app.ui.startup.StartupAnimation
 import com.liftlog.app.ui.theme.LiftLogTheme
 import com.liftlog.app.ui.theme.isDark
 import com.liftlog.app.ui.welcome.WelcomeScreen
@@ -27,6 +32,7 @@ class MainActivity : ComponentActivity() {
             val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
 
             // Wait for the stored preferences so the first frame uses the right theme.
+            var showStartup by rememberSaveable { mutableStateOf(true) }
             val settings = appearance
             val onboarded = onboardingDone
             if (settings != null && onboarded != null) {
@@ -43,7 +49,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 LiftLogTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor, trueBlack = settings.trueBlack) {
-                    if (onboarded) LiftLogApp() else WelcomeScreen()
+                    Box {
+                        if (onboarded) LiftLogApp() else WelcomeScreen()
+                        // Plays on every fresh start; a rotation keeps its state, so it does not replay.
+                        if (showStartup) StartupAnimation(onFinished = { showStartup = false })
+                    }
                 }
             }
         }

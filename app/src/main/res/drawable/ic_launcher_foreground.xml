@@ -4,20 +4,35 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Dumbbell, kept inside the 66dp adaptive-icon safe zone. -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,51h36v6h-36z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M40,40h6v28h-6z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M32,45h6v18h-6z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M62,40h6v28h-6z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M70,45h6v18h-6z" />
+    <!-- A barbell tipped up like a lift, kept inside the 66dp adaptive-icon safe zone. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-35">
+        <!-- Bar -->
+        <path
+            android:fillColor="#FFE8F0FF"
+            android:pathData="M26,51.5h56a2.5,2.5 0 0 1 2.5,2.5a2.5,2.5 0 0 1 -2.5,2.5h-56a2.5,2.5 0 0 1 -2.5,-2.5a2.5,2.5 0 0 1 2.5,-2.5z" />
+        <!-- Big plates -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M36,35.5h7a2,2 0 0 1 2,2v33a2,2 0 0 1 -2,2h-7a2,2 0 0 1 -2,-2v-33a2,2 0 0 1 2,-2z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M65,35.5h7a2,2 0 0 1 2,2v33a2,2 0 0 1 -2,2h-7a2,2 0 0 1 -2,-2v-33a2,2 0 0 1 2,-2z" />
+        <!-- Small outer plates -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M28,42h4.5a1.5,1.5 0 0 1 1.5,1.5v21a1.5,1.5 0 0 1 -1.5,1.5h-4.5a1.5,1.5 0 0 1 -1.5,-1.5v-21a1.5,1.5 0 0 1 1.5,-1.5z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M75.5,42h4.5a1.5,1.5 0 0 1 1.5,1.5v21a1.5,1.5 0 0 1 -1.5,1.5h-4.5a1.5,1.5 0 0 1 -1.5,-1.5v-21a1.5,1.5 0 0 1 1.5,-1.5z" />
+        <!-- Amber collars -->
+        <path
+            android:fillColor="#FFF5B50A"
+            android:pathData="M46.5,48.5h3v11h-3z" />
+        <path
+            android:fillColor="#FFF5B50A"
+            android:pathData="M58.5,48.5h3v11h-3z" />
+    </group>
 </vector>

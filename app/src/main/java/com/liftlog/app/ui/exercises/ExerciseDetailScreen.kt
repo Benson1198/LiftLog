@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -106,7 +107,9 @@ private fun DetailContent(state: ExerciseDetailUiState.Content, modifier: Modifi
 @Composable
 private fun DetailHeader(state: ExerciseDetailUiState.Content, modifier: Modifier = Modifier) {
     val exercise = state.exercise
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Small / 2)) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Medium)) {
+        MuscleGroupBadge(group = exercise.muscleGroup)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small / 2)) {
         Text(
             text = stringResource(R.string.exercise_group_and_equipment, exercise.muscleGroup.label(), stringResource(exercise.equipment.labelRes())),
             style = MaterialTheme.typography.titleSmall,
@@ -121,6 +124,7 @@ private fun DetailHeader(state: ExerciseDetailUiState.Content, modifier: Modifie
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
     }
 }

@@ -17,7 +17,8 @@ A native Android workout logger in the style of FitNotes, with a Material 3 UI, 
 - **Quick starts**: a "This week" card (workouts, sets, week streak), **Repeat last workout**, a Recent strip and search when choosing an exercise.
 - **Exercise page**: tap an exercise (in the library, or its name during a workout) for personal bests, a trend chart and every workout it was in, for strength and cardio.
 - **Finish summary and undo**: a "Workout complete" summary with any records, and an Undo for a deleted set.
-- **Muscle groups**: colored badges and icons, and rename or delete the groups you added.
+- **Muscle groups**: a body figure per group with the trained muscle highlighted, in the group's color, and rename or delete the groups you added.
+- **Startup animation**: a short barbell-and-name animation each time the app starts (tap to skip), and a redesigned app icon.
 - **Welcome screen** on first launch (unit and theme).
 - **Settings**: theme, dynamic color, kg / lb, workout time (off by default), rest timer. Includes a **True black dark theme** option for OLED screens.
 
