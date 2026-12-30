@@ -11,7 +11,7 @@
         android:rotation="-35">
         <!-- Bar -->
         <path
-            android:fillColor="#FFE8F0FF"
+            android:fillColor="#FFE6F9CF"
             android:pathData="M26,51.5h56a2.5,2.5 0 0 1 2.5,2.5a2.5,2.5 0 0 1 -2.5,2.5h-56a2.5,2.5 0 0 1 -2.5,-2.5a2.5,2.5 0 0 1 2.5,-2.5z" />
         <!-- Big plates -->
         <path

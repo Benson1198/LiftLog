@@ -1,14 +1,10 @@
 # LiftLog
 
-A native Android workout logger in the style of FitNotes. Material 3, light and dark themes, and everything stays on your phone: no ads, no analytics, no network (the app does not even request the `INTERNET` permission).
+A native Android workout logger in the style of FitNotes, with a bright, playful look (chunky buttons, bold type, green and orange). Material 3, light and dark themes, and everything stays on your phone: no ads, no analytics, no network (the app does not even request the `INTERNET` permission).
 
 <p>
-  <img src="docs/screenshots/workout.png" width="150" alt="Active workout with last-time hints">
-  <img src="docs/screenshots/exercise.png" width="150" alt="Exercise page with bests, trend and history">
-  <img src="docs/screenshots/muscle-groups.png" width="150" alt="Muscle groups with body icons">
-  <img src="docs/screenshots/progress.png" width="150" alt="Progress chart">
-  <img src="docs/screenshots/workout-dark.png" width="150" alt="Dark theme">
-  <img src="docs/screenshots/history-dark.png" width="150" alt="History calendar, dark theme">
+  <img src="docs/screenshots/workout.png" width="220" alt="Workouts home, light theme">
+  <img src="docs/screenshots/workout-dark.png" width="220" alt="Active workout, dark theme">
 </p>
 
 ## Download

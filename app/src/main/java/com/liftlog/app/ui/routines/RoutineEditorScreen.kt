@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import com.liftlog.app.ui.components.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
